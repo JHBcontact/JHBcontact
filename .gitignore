@@ -1,0 +1,17 @@
+# Environment secrets & runtime data (NEVER commit)
+.env
+.env.*
+!.env.example
+data/*.json
+data/.htaccess
+assets/uploads/
+phiten-active-tee-hostinger/data/*.json
+phiten-active-tee-hostinger/data/.htaccess
+phiten-active-tee-hostinger/assets/uploads/
+
+# Build archives (.zip) & temporary logs
+*.zip
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

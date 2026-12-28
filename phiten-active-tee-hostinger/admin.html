@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Quản Trị Landing Page — Phiten Active Tee Spring 2027</title>
+  <link rel="icon" type="image/png" href="assets/icon-blue.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="admin.css?v=20261225c" />
+</head>
+<body>
+  <!-- Admin Authentication Gate (always shown until logged in) -->
+  <div class="auth-overlay" id="admin-auth-gate">
+    <form class="auth-card" id="admin-login-form" autocomplete="off">
+      <img src="assets/logo-color.png" alt="Phiten" class="auth-logo" />
+      <h2>Đăng Nhập Trang Quản Trị</h2>
+      <p>Vui lòng nhập tài khoản quản trị để chỉnh sửa nội dung và xem dữ liệu đơn hàng.</p>
+      <label class="field">
+        <span>Tên đăng nhập</span>
+        <input type="text" id="auth-username" placeholder="Nhập tên đăng nhập" autocomplete="username" required />
+      </label>
+      <label class="field">
+        <span>Mật khẩu</span>
+        <input type="password" id="auth-password" placeholder="Nhập mật khẩu" autocomplete="current-password" required />
+      </label>
+      <div class="hp-field" aria-hidden="true">
+        <label for="auth-hp">Để trống trường này</label>
+        <input type="text" id="auth-hp" name="hp_fax_ext" tabindex="-1" autocomplete="nope" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Đăng Nhập</button>
+      <p class="auth-error" id="admin-login-error" hidden></p>
+    </form>
+  </div>
+
+  <!-- Top Admin Header -->
+  <header class="admin-header" id="admin-header" hidden>
+    <div class="admin-container header-row">
+      <div class="header-brand">
+        <img src="assets/logo-color.png" alt="Phiten" class="admin-logo" />
+        <div class="header-title-wrap">
+          <h1>Trang Quản Trị Landing Page</h1>
+          <span class="mode-badge" id="storage-mode-badge">Đang kiểm tra chế độ lưu trữ...</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a href="./" target="_blank" rel="noopener" class="btn btn-outline">Xem Landing Page ↗</a>
+        <button type="button" class="btn btn-logout" id="btn-admin-logout">Đăng Xuất</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="admin-container admin-main" id="admin-main" hidden>
+    <!-- Mode Notice -->
+    <div class="notice-banner" id="mode-notice"></div>
+
+    <!-- Main Navigation Tabs -->
+    <div class="admin-tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="tab-content" role="tab" aria-selected="true">
+        1. Chỉnh Sửa Nội Dung Text
+      </button>
+      <button type="button" class="tab-btn" data-tab="tab-images" role="tab" aria-selected="false">
+        2. Quản Lý Hình Ảnh
+      </button>
+      <button type="button" class="tab-btn" data-tab="tab-orders" role="tab" aria-selected="false">
+        3. Tổng Hợp Đơn Hàng &amp; Xuất File <span class="tab-count" id="orders-tab-count">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="tab-settings" role="tab" aria-selected="false">
+        4. Bảo Mật &amp; Xuất Bản
+      </button>
+    </div>
+
+    <!-- TAB 1: CONTENT EDITOR -->
+    <section class="tab-panel active" id="tab-content">
+      <div class="panel-toolbar">
+        <div>
+          <h2>Tùy Chỉnh Toàn Bộ Nội Dung Trang Web</h2>
+          <p>Thay đổi tiêu đề, mô tả, giá bán, bảng size, thông tin liên hệ và nội dung form đặt hàng.</p>
+        </div>
+        <div class="toolbar-btns">
+          <button type="button" class="btn btn-outline" id="btn-reset-content">Khôi phục mặc định</button>
+          <button type="button" class="btn btn-outline" id="btn-download-js">Tải file default-content.js</button>
+          <button type="button" class="btn btn-primary" id="btn-save-content">Lưu &amp; Áp Dụng Ngay</button>
+        </div>
+      </div>
+
+      <div class="toast-msg" id="content-toast" hidden></div>
+
+      <form id="content-editor-form" class="editor-sections">
+        <!-- Section A: Pricing & Banner -->
+        <details class="editor-card" open>
+          <summary>A. Giá Bán, Combo &amp; Thanh Điều Hướng</summary>
+          <div class="editor-body">
+            <div class="grid-2">
+              <label class="field">
+                <span>Đơn giá (VNĐ)</span>
+                <input type="number" data-path="pricing.unitPrice" min="0" step="1000" />
+              </label>
+              <label class="field">
+                <span>Tên gói Combo trong Form</span>
+                <input type="text" data-path="pricing.comboLabel" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Chữ gợi ý cuộn dưới Banner 1</span>
+                <input type="text" data-path="banner.scrollCue" />
+              </label>
+              <label class="field">
+                <span>Nút CTA trên thanh Menu</span>
+                <input type="text" data-path="banner.navOrder" />
+              </label>
+            </div>
+            <div class="grid-3">
+              <label class="field">
+                <span>Menu 1</span>
+                <input type="text" data-path="banner.navColors" />
+              </label>
+              <label class="field">
+                <span>Menu 2</span>
+                <input type="text" data-path="banner.navSize" />
+              </label>
+              <label class="field">
+                <span>Menu 3</span>
+                <input type="text" data-path="banner.navLookbook" />
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <!-- Section B: Hero Configurator Texts -->
+        <details class="editor-card">
+          <summary>B. Phần Giới Thiệu Sản Phẩm (Hero) &amp; Khung Chọn Áo</summary>
+          <div class="editor-body">
+            <div class="grid-2">
+              <label class="field">
+                <span>Tiêu đề trang (Tab trình duyệt)</span>
+                <input type="text" data-path="meta.title" />
+              </label>
+              <label class="field">
+                <span>Nhãn Badge cạnh Logo</span>
+                <input type="text" data-path="hero.badge" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Tiêu đề chính (Dòng 1)</span>
+                <input type="text" data-path="hero.titleLine1" />
+              </label>
+              <label class="field">
+                <span>Tiêu đề nổi bật (Dòng 2 màu xanh)</span>
+                <input type="text" data-path="hero.titleHighlight" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Đoạn mô tả tổng quan</span>
+              <textarea rows="3" data-path="hero.desc"></textarea>
+            </label>
+            <div class="grid-3">
+              <label class="field">
+                <span>Ưu điểm 1</span>
+                <input type="text" data-path="hero.bullet1" />
+              </label>
+              <label class="field">
+                <span>Ưu điểm 2</span>
+                <input type="text" data-path="hero.bullet2" />
+              </label>
+              <label class="field">
+                <span>Ưu điểm 3</span>
+                <input type="text" data-path="hero.bullet3" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Nút đặt hàng chính</span>
+                <input type="text" data-path="hero.ctaPrimary" />
+              </label>
+              <label class="field">
+                <span>Nút phụ</span>
+                <input type="text" data-path="hero.ctaSecondary" />
+              </label>
+            </div>
+            <div class="grid-3">
+              <label class="field">
+                <span>Thông số 1 (Tiêu đề / Phụ đề)</span>
+                <input type="text" data-path="hero.stat1Title" />
+                <input type="text" data-path="hero.stat1Sub" />
+              </label>
+              <label class="field">
+                <span>Thông số 2 (Tiêu đề / Phụ đề)</span>
+                <input type="text" data-path="hero.stat2Title" />
+                <input type="text" data-path="hero.stat2Sub" />
+              </label>
+              <label class="field">
+                <span>Thông số 3 (Tiêu đề / Phụ đề)</span>
+                <input type="text" data-path="hero.stat3Title" />
+                <input type="text" data-path="hero.stat3Sub" />
+              </label>
+            </div>
+            <div class="grid-4">
+              <label class="field">
+                <span>Nhãn góc phải thẻ áo</span>
+                <input type="text" data-path="hero.stockLabel" />
+              </label>
+              <label class="field">
+                <span>Nút Mặt trước</span>
+                <input type="text" data-path="hero.frontLabel" />
+              </label>
+              <label class="field">
+                <span>Nút Mặt sau</span>
+                <input type="text" data-path="hero.backLabel" />
+              </label>
+              <label class="field">
+                <span>Nhãn chọn màu</span>
+                <input type="text" data-path="hero.swatchLabel" />
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <!-- Section C: 5 Colors -->
+        <details class="editor-card">
+          <summary>C. Tên &amp; Mô Tả 5 Phối Màu Áo</summary>
+          <div class="editor-body" id="colors-editor-wrap"></div>
+        </details>
+
+        <!-- Section D: Size Table & Contact -->
+        <details class="editor-card">
+          <summary>D. Bảng Size Áo (XS → 3XL) &amp; Thông Tin Liên Hệ</summary>
+          <div class="editor-body">
+            <div class="grid-2">
+              <label class="field">
+                <span>Dòng chữ nhỏ trên Bảng Size</span>
+                <input type="text" data-path="sizeGuide.eyebrow" />
+              </label>
+              <label class="field">
+                <span>Tiêu đề Bảng Size</span>
+                <input type="text" data-path="sizeGuide.title" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Nhãn Hướng dẫn chọn size</span>
+                <input type="text" data-path="sizeGuide.guideBadge" />
+              </label>
+              <label class="field">
+                <span>Nội dung Hướng dẫn chọn size</span>
+                <input type="text" data-path="sizeGuide.guideText" />
+              </label>
+            </div>
+
+            <h4 class="sub-heading">Số đo chi tiết từng Size</h4>
+            <div class="table-wrap">
+              <table class="admin-table compact-table">
+                <thead>
+                  <tr>
+                    <th>Size</th>
+                    <th>Dài áo (cm)</th>
+                    <th>Ngang ngực (cm)</th>
+                    <th>Cân nặng Nam (kg)</th>
+                    <th>Cân nặng Nữ (kg)</th>
+                  </tr>
+                </thead>
+                <tbody id="size-editor-tbody"></tbody>
+              </table>
+            </div>
+
+            <h4 class="sub-heading">Khu vực Liên hệ</h4>
+            <div class="grid-3">
+              <label class="field">
+                <span>Tiêu đề mục Liên hệ</span>
+                <input type="text" data-path="contact.heading" />
+              </label>
+              <label class="field">
+                <span>Hotline hiển thị</span>
+                <input type="text" data-path="contact.hotlineNumber" />
+              </label>
+              <label class="field">
+                <span>Zalo OA hiển thị</span>
+                <input type="text" data-path="contact.zaloName" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Social Media nút 1 (Chữ hiển thị)</span>
+                <input type="text" data-path="contact.socialLine1" />
+              </label>
+              <label class="field">
+                <span>Link nút 1 (Facebook Phiten Vietnam)</span>
+                <input type="text" data-path="contact.socialUrl" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Social Media nút 2 (Chữ hiển thị)</span>
+                <input type="text" data-path="contact.socialLine2" />
+              </label>
+              <label class="field">
+                <span>Link nút 2 (Facebook Phiten Pickleball)</span>
+                <input type="text" data-path="contact.socialUrl2" />
+              </label>
+            </div>
+            <div class="grid-3">
+              <label class="field">
+                <span>Tiêu đề mục Website Phiten</span>
+                <input type="text" data-path="contact.ecomTitle" />
+              </label>
+              <label class="field">
+                <span>Website Phiten hiển thị</span>
+                <input type="text" data-path="contact.ecomLine1" />
+              </label>
+              <label class="field">
+                <span>Link Website Phiten</span>
+                <input type="text" data-path="contact.ecomUrl" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Link Zalo OA</span>
+                <input type="text" data-path="contact.zaloUrl" />
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <!-- Section E: Specs & Lookbook -->
+        <details class="editor-card">
+          <summary>E. Tiêu Chuẩn Sản Xuất &amp; Chú Thích Ảnh Người Mặc</summary>
+          <div class="editor-body">
+            <div class="grid-3">
+              <label class="field">
+                <span>Eyebrow Tiêu chuẩn</span>
+                <input type="text" data-path="specs.eyebrow" />
+              </label>
+              <label class="field">
+                <span>Tiêu đề Tiêu chuẩn</span>
+                <input type="text" data-path="specs.title" />
+              </label>
+              <label class="field">
+                <span>Nhãn dưới Logo đen</span>
+                <input type="text" data-path="specs.stampSub" />
+              </label>
+            </div>
+            <div id="specs-editor-wrap" class="grid-2"></div>
+
+            <h4 class="sub-heading">Hình Ảnh Thực Tế (Lookbook 5 Màu)</h4>
+            <div class="grid-3">
+              <label class="field">
+                <span>Eyebrow Lookbook</span>
+                <input type="text" data-path="lookbook.eyebrow" />
+              </label>
+              <label class="field">
+                <span>Tiêu đề Lookbook</span>
+                <input type="text" data-path="lookbook.title" />
+              </label>
+              <label class="field">
+                <span>Mô tả Lookbook</span>
+                <input type="text" data-path="lookbook.subtitle" />
+              </label>
+            </div>
+            <div id="lookbook-editor-wrap" class="grid-2"></div>
+          </div>
+        </details>
+
+        <!-- Section F: Order Form & Footer -->
+        <details class="editor-card">
+          <summary>F. Form Đặt Hàng Ngay &amp; Chân Trang (Footer)</summary>
+          <div class="editor-body">
+            <div class="grid-2">
+              <label class="field">
+                <span>Eyebrow đặt hàng</span>
+                <input type="text" data-path="order.eyebrow" />
+              </label>
+              <label class="field">
+                <span>Tiêu đề đặt hàng</span>
+                <input type="text" data-path="order.title" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Mô tả khuyến mãi đặt hàng</span>
+              <textarea rows="2" data-path="order.subtitle"></textarea>
+            </label>
+            <div class="grid-3">
+              <label class="field">
+                <span>Cam kết 1</span>
+                <input type="text" data-path="order.guarantee1" />
+              </label>
+              <label class="field">
+                <span>Cam kết 2</span>
+                <input type="text" data-path="order.guarantee2" />
+              </label>
+              <label class="field">
+                <span>Cam kết 3</span>
+                <input type="text" data-path="order.guarantee3" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Tiêu đề khung Form</span>
+                <input type="text" data-path="order.formTitle" />
+              </label>
+              <label class="field">
+                <span>Chữ nút Gửi đơn</span>
+                <input type="text" data-path="order.submitText" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Ghi chú phí ship dưới giá (có thể sửa hoặc xóa trống)</span>
+              <input type="text" data-path="order.shippingNote" />
+            </label>
+            <label class="field">
+              <span>Ghi chú dưới nút Gửi đơn</span>
+              <textarea rows="2" data-path="order.disclaimer"></textarea>
+            </label>
+            <label class="field">
+              <span>Thông báo sau khi khách bấm "Đã hoàn tất chuyển khoản" (QR)</span>
+              <textarea rows="2" data-path="order.qrDoneMessage"></textarea>
+            </label>
+
+            <h4 class="sub-heading">Chân trang (Footer)</h4>
+            <label class="field">
+              <span>Mô tả ngắn dưới Logo trắng</span>
+              <textarea rows="2" data-path="footer.desc"></textarea>
+            </label>
+            <div class="grid-3">
+              <label class="field">
+                <span>Nhãn Website hiển thị</span>
+                <input type="text" data-path="footer.websiteLabel" />
+              </label>
+              <label class="field">
+                <span>Đường dẫn Website</span>
+                <input type="text" data-path="footer.websiteUrl" />
+              </label>
+              <label class="field">
+                <span>Dòng bản quyền (Copyright)</span>
+                <input type="text" data-path="footer.copyright" />
+              </label>
+            </div>
+
+            <h4 class="sub-heading">Thông Tin Pháp Lý Doanh Nghiệp &amp; Bộ Công Thương (Footer)</h4>
+            <div class="grid-2">
+              <label class="field">
+                <span>Tên doanh nghiệp (hiển thị đậm ở Footer)</span>
+                <input type="text" data-path="legal.companyName" />
+              </label>
+              <label class="field">
+                <span>Vai trò phân phối / Mô tả</span>
+                <input type="text" data-path="legal.companyRole" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>MST / Số GCN ĐKDN, Ngày cấp, Nơi cấp</span>
+                <input type="text" data-path="legal.businessLicense" />
+              </label>
+              <label class="field">
+                <span>Người đại diện pháp luật (tùy chọn — bỏ trống nếu không hiện)</span>
+                <input type="text" data-path="legal.representative" placeholder="Ví dụ: Đại diện pháp luật: Nguyễn Văn A" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Địa chỉ Showroom</span>
+                <input type="text" data-path="legal.showroomAddress" />
+              </label>
+              <label class="field">
+                <span>Địa chỉ Văn phòng / Trụ sở</span>
+                <input type="text" data-path="legal.officeAddress" />
+              </label>
+            </div>
+            <div class="grid-3">
+              <label class="field">
+                <span>Hotline Showroom</span>
+                <input type="text" data-path="legal.showroomHotline" />
+              </label>
+              <label class="field">
+                <span>Email tiếp nhận thông tin</span>
+                <input type="text" data-path="legal.email" />
+              </label>
+              <label class="field">
+                <span>Link Bộ Công Thương (chỉ dán sau khi .com được duyệt)</span>
+                <input type="text" data-path="legal.bctUrl" placeholder="http://online.gov.vn/Home/WebDetails/..." />
+              </label>
+            </div>
+          </div>
+        </details>
+      </form>
+    </section>
+
+    <!-- TAB 2: IMAGE & MEDIA MANAGER -->
+    <section class="tab-panel" id="tab-images">
+      <div class="panel-toolbar">
+        <div>
+          <h2>Quản Lý &amp; Điều Chỉnh Hình Ảnh Landing Page</h2>
+          <p>Tải ảnh mới lên, thay thế hoặc xóa/ẩn các hình banner, logo, ảnh áo 5 màu và bộ sưu tập người mặc.</p>
+        </div>
+        <div class="toolbar-btns">
+          <label class="btn btn-outline file-btn">
+            + Tải Ảnh Lên Từ Máy
+            <input type="file" id="media-multi-upload" accept="image/*" multiple hidden />
+          </label>
+          <button type="button" class="btn btn-outline" id="btn-reset-images">Khôi phục tất cả ảnh mặc định</button>
+          <button type="button" class="btn btn-primary" id="btn-save-images">Lưu &amp; Áp Dụng Hình Ảnh</button>
+        </div>
+      </div>
+
+      <div class="toast-msg" id="images-toast" hidden></div>
+
+      <div class="editor-sections">
+        <!-- Uploaded Media Library -->
+        <details class="editor-card" open>
+          <summary>A. Kho Ảnh Đã Tải Lên (Upload / Quản Lý File / Xóa)</summary>
+          <div class="editor-body">
+            <div class="img-dropzone" id="media-upload-dropzone">
+              <div class="dropzone-info">
+                <strong>Kéo thả hình ảnh vào đây hoặc bấm nút chọn file</strong>
+                <span>Hỗ trợ JPG, PNG, WEBP, GIF, SVG. Trên Hostinger PHP, ảnh gốc được lưu vào thư mục <code>assets/uploads/</code>.</span>
+              </div>
+              <label class="btn btn-primary btn-sm file-btn">
+                Chọn Ảnh Để Tải Lên
+                <input type="file" id="media-dropzone-upload" accept="image/*" multiple hidden />
+              </label>
+            </div>
+            <div class="media-gallery-grid" id="media-gallery-grid"></div>
+          </div>
+        </details>
+
+        <!-- Banners, Logos & Icons -->
+        <details class="editor-card" open>
+          <summary>B. Banner Chính, Logo &amp; Biểu Tượng (Thay thế / Xóa / Khôi phục)</summary>
+          <div class="editor-body">
+            <div class="img-slots-grid" id="image-slots-grid"></div>
+          </div>
+        </details>
+
+        <!-- 5 Shirt Colors Front & Back -->
+        <details class="editor-card" open>
+          <summary>C. Hình Ảnh Áo 5 Màu (Mặt Trước &amp; Mặt Sau)</summary>
+          <div class="editor-body">
+            <div class="color-images-grid" id="color-images-grid"></div>
+          </div>
+        </details>
+
+        <!-- Lookbook Gallery Images -->
+        <details class="editor-card" open>
+          <summary>D. Ảnh Người Mặc Thực Tế — Lookbook (Thêm mới / Thay thế / Xóa ảnh)</summary>
+          <div class="editor-body">
+            <div class="lookbook-img-toolbar">
+              <span>Quản lý từng ảnh hiển thị trong mục Hình Ảnh Thực Tế:</span>
+              <div class="toolbar-btns">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-reset-lookbook-images">Khôi phục 5 ảnh mẫu</button>
+                <label class="btn btn-primary btn-sm file-btn">
+                  + Tải Lên &amp; Thêm Vào Lookbook
+                  <input type="file" id="input-add-lookbook-upload" accept="image/*" hidden />
+                </label>
+              </div>
+            </div>
+            <div class="lookbook-images-grid" id="lookbook-images-grid"></div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Media Picker Modal -->
+    <div class="media-picker-backdrop" id="media-picker-modal" hidden role="dialog" aria-modal="true" aria-label="Chọn hình ảnh từ kho">
+      <div class="media-picker-dialog">
+        <div class="media-picker-head">
+          <div>
+            <h3>Chọn Hình Ảnh Từ Kho</h3>
+            <p id="media-picker-target-label">Chọn ảnh có sẵn hoặc tải lên ở mục A</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="media-picker-close">Đóng ×</button>
+        </div>
+        <div class="media-picker-body" id="media-picker-grid"></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: ORDERS SUMMARY & EXPORT -->
+    <section class="tab-panel" id="tab-orders">
+      <div class="panel-toolbar">
+        <div>
+          <h2>Tổng Hợp Đơn Đặt Hàng</h2>
+          <p>Theo dõi đơn hàng từ form landing page, thống kê sản xuất theo màu/size và xuất file tổng hợp.</p>
+        </div>
+        <div class="toolbar-btns">
+          <button type="button" class="btn btn-success" id="btn-export-csv">Xuất File Tổng Hợp (.CSV)</button>
+          <button type="button" class="btn btn-primary" id="btn-export-xls">Xuất File Excel (.XLS)</button>
+        </div>
+      </div>
+
+      <!-- KPI Summary -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span>Tổng số đơn</span>
+          <strong id="kpi-total-orders">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Tổng số áo cần sản xuất</span>
+          <strong id="kpi-total-shirts">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Doanh thu tạm tính</span>
+          <strong id="kpi-total-revenue">0đ</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Đơn mới chờ xác nhận</span>
+          <strong id="kpi-new-orders">0</strong>
+        </div>
+      </div>
+
+      <!-- Production Breakdown by Color -->
+      <div class="production-card">
+        <h3>Thống Kê Số Lượng Áo Theo 5 Màu (gồm quy đổi từ Combo 5 Màu)</h3>
+        <div class="color-tally-grid" id="color-tally-grid"></div>
+      </div>
+
+      <!-- Filters -->
+      <div class="filter-bar">
+        <input type="search" id="order-search" placeholder="Tìm theo mã đơn, họ tên hoặc SĐT..." />
+        <select id="filter-color">
+          <option value="all">Tất cả màu áo</option>
+          <option value="navy">Deep Navy</option>
+          <option value="aqua">Aqua Splash</option>
+          <option value="green">Pistachio Green</option>
+          <option value="pink">Pop Pink</option>
+          <option value="orange">Energy Orange</option>
+          <option value="multi">Đơn nhiều màu (Phân bổ)</option>
+          <option value="combo5">Combo 5 Màu</option>
+        </select>
+        <select id="filter-payment">
+          <option value="all">Tất cả thanh toán</option>
+          <option value="cod">COD (Thanh toán khi nhận hàng)</option>
+          <option value="qr_transfer">Chuyển khoản QR</option>
+        </select>
+        <select id="filter-status">
+          <option value="all">Tất cả trạng thái</option>
+          <option value="Mới">Mới</option>
+          <option value="Khách chuyển khoản - Chờ kế toán xác nhận">Khách chuyển khoản - Chờ kế toán xác nhận</option>
+          <option value="Đã xác nhận">Đã xác nhận</option>
+          <option value="Đang giao">Đang giao</option>
+          <option value="Hoàn thành">Hoàn thành</option>
+          <option value="Hủy">Hủy</option>
+        </select>
+      </div>
+
+      <!-- Orders Table -->
+      <div class="table-wrap orders-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Mã đơn &amp; Thời gian</th>
+              <th>Khách hàng</th>
+              <th>Sản phẩm &amp; Size</th>
+              <th>SL</th>
+              <th>Tạm tính</th>
+              <th>Thanh toán</th>
+              <th>Ghi chú</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="orders-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: SETTINGS & DEPLOYMENT -->
+    <section class="tab-panel" id="tab-settings">
+      <div class="settings-grid">
+        <div class="editor-card padded-card">
+          <h3>Sao Lưu &amp; Phục Hồi Cấu Hình Text (JSON)</h3>
+          <p>Bạn có thể xuất file JSON nội dung để lưu dự phòng hoặc chuyển sang máy/tên miền khác.</p>
+          <div class="toolbar-btns">
+            <button type="button" class="btn btn-outline" id="btn-export-json">Tải về Backup JSON</button>
+            <label class="btn btn-primary file-btn">
+              Nhập từ file JSON
+              <input type="file" id="input-import-json" accept="application/json" hidden />
+            </label>
+          </div>
+        </div>
+
+        <div class="editor-card padded-card" id="php-password-card">
+          <h3>Đổi Mật Khẩu Trang Quản Trị (Hostinger PHP)</h3>
+          <p>Xác nhận mật khẩu hiện tại để cập nhật mật khẩu mới được băm an toàn (Argon2id / Bcrypt) trên máy chủ PHP.</p>
+          <div class="grid-3">
+            <input type="password" id="current-admin-password" placeholder="Mật khẩu hiện tại *" autocomplete="current-password" />
+            <input type="password" id="new-admin-password" placeholder="Mật khẩu mới (ít nhất 8 ký tự)" autocomplete="new-password" />
+            <button type="button" class="btn btn-primary" id="btn-change-password">Cập Nhật Mật Khẩu</button>
+          </div>
+          <p class="small-note" id="password-msg" hidden></p>
+        </div>
+
+        <div class="editor-card padded-card notify-settings-card" id="notify-settings-card">
+          <div class="notify-card-head">
+            <div>
+              <h3>Thông Báo Đơn Hàng Mới Qua Gmail (Admin)</h3>
+              <p class="small-muted">Tự động gửi email chi tiết đơn hàng kèm link mở thẳng trang Quản trị Admin ngay khi khách đặt hàng thành công.</p>
+            </div>
+            <label class="notify-toggle" for="notify-enabled">
+              <input type="checkbox" id="notify-enabled" />
+              <span>Bật thông báo Gmail</span>
+            </label>
+          </div>
+
+          <div class="grid-2 notify-fields-grid">
+            <div class="field-box">
+              <label for="notify-emails">Gmail nhận thông báo đơn hàng *</label>
+              <input type="text" id="notify-emails" placeholder="vd: tenban@gmail.com (nhiều email ngăn cách bằng dấu phẩy)" />
+              <small>Có thể nhập 1 hoặc nhiều email, ngăn cách nhau bằng dấu phẩy.</small>
+            </div>
+            <div class="field-box">
+              <label for="notify-admin-url">Link trang Admin đính kèm trong email</label>
+              <input type="url" id="notify-admin-url" placeholder="https://phiten-vietnam.com/admin" />
+              <small>Mặc định tự nhận diện URL trang Admin hiện tại.</small>
+            </div>
+          </div>
+
+          <div class="notify-mode-row">
+            <label for="notify-mode">Phương thức gửi email (khi chạy trên Hostinger PHP)</label>
+            <select id="notify-mode">
+              <option value="php_mail">Mặc định PHP Mail Hostinger (Không cần mật khẩu)</option>
+              <option value="smtp">SMTP Gmail (Dùng App Password 16 ký tự — ổn định nhất, không vào Spam)</option>
+            </select>
+          </div>
+
+          <div class="notify-smtp-box" id="notify-smtp-fields" hidden>
+            <div class="notify-preset-bar">
+              <span>Chọn nhanh cấu hình máy chủ:</span>
+              <button type="button" class="btn-mini-preset" id="btn-preset-gmail">Gmail / Google Workspace (smtp.gmail.com)</button>
+              <button type="button" class="btn-mini-preset" id="btn-preset-hostinger">Email tên miền Hostinger (smtp.hostinger.com)</button>
+            </div>
+
+            <div class="grid-2 notify-fields-grid">
+              <div class="field-box">
+                <label for="notify-smtp-user">Email / Gmail dùng để gửi đi</label>
+                <input type="email" id="notify-smtp-user" placeholder="vd: phiten.notify@gmail.com" />
+              </div>
+              <div class="field-box">
+                <label for="notify-smtp-pass">
+                  Mật khẩu ứng dụng Gmail (App Password)
+                  <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" class="inline-help-link">Lấy mã 16 ký tự tại đây &#8599;</a>
+                </label>
+                <input type="password" id="notify-smtp-pass" placeholder="16 ký tự App Password (bỏ trống nếu giữ mã cũ)" autocomplete="new-password" />
+                <small id="notify-smtp-pass-status"></small>
+              </div>
+            </div>
+            <div class="grid-2 notify-fields-grid" style="margin-top: 10px;">
+              <div class="field-box">
+                <label for="notify-smtp-host">Máy chủ SMTP</label>
+                <input type="text" id="notify-smtp-host" value="smtp.gmail.com" />
+              </div>
+              <div class="field-box">
+                <label for="notify-smtp-port">Cổng SMTP (Port)</label>
+                <select id="notify-smtp-port">
+                  <option value="465">465 (SSL — Khuyên dùng cho Gmail / Hostinger)</option>
+                  <option value="587">587 (TLS / STARTTLS)</option>
+                </select>
+              </div>
+            </div>
+
+            <details class="notify-guide-box" open>
+              <summary>Hướng dẫn lấy App Password 16 ký tự &amp; Cách xử lý khi bị lỗi (Dành cho Quản lý)</summary>
+              <div class="notify-guide-body">
+                <div class="notify-link-pills">
+                  <a href="https://myaccount.google.com/signinoptions/two-step-verification" target="_blank" rel="noopener noreferrer" class="guide-link-btn">
+                    Bước 1: Bật Xác minh 2 bước Google &#8599;
+                  </a>
+                  <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" class="guide-link-btn guide-link-btn-primary">
+                    Bước 2: Mở thẳng trang tạo App Password &#8599;
+                  </a>
+                </div>
+                <ol class="notify-guide-steps">
+                  <li>Mở <strong>Bước 1</strong> bằng tài khoản Gmail muốn dùng gửi đi &rarr; Bật <strong>Xác minh 2 bước (2-Step Verification)</strong>. (Nếu bỏ qua bước này sẽ không tạo được App Password).</li>
+                  <li>Mở <strong>Bước 2</strong> (<code>myaccount.google.com/apppasswords</code>) &rarr; Nhập tên bất kỳ (vd: <code>Phiten Admin</code>) &rarr; Bấm <strong>Tạo (Create)</strong>.</li>
+                  <li>Copy <strong>chuỗi 16 ký tự</strong> Google vừa hiện ra &rarr; Dán vào ô <strong>Mật khẩu ứng dụng Gmail</strong> ở trên &rarr; Bấm <strong>Lưu Cài Đặt Gmail</strong> rồi bấm <strong>Gửi Email Kiểm Tra Ngay</strong>.</li>
+                </ol>
+                <div class="notify-troubleshoot">
+                  <strong>Cách xử lý nhanh nếu gặp lỗi:</strong>
+                  <ul>
+                    <li><strong>Không thấy mục App Passwords / Google báo không khả dụng:</strong> Do email chưa bật Xác minh 2 bước hoặc tài khoản <strong>Google Workspace công ty</strong> bị Admin khóa quyền tạo mật khẩu ứng dụng. <em>Cách khắc phục nhanh:</em> Dùng tạm một tài khoản <code>@gmail.com</code> cá nhân làm <strong>Email gửi đi</strong> ở ô bên trái, còn ô <strong>Gmail nhận thông báo</strong> phía trên vẫn điền email công ty (<code>contact@...</code>) bình thường.</li>
+                    <li><strong>Báo lỗi sai tài khoản hoặc mật khẩu (lỗi 535):</strong> Không được nhập mật khẩu đăng nhập Gmail thông thường — phải tạo mới và dán đúng mã 16 ký tự App Password.</li>
+                    <li><strong>Nếu dùng Email tên miền riêng tạo trên Hostinger (không phải Google/Gmail):</strong> Bấm nút <strong>Email tên miền Hostinger</strong> ở trên để tự đổi máy chủ thành <code>smtp.hostinger.com</code> (cổng <code>465 SSL</code>), và nhập chính mật khẩu đăng nhập Webmail Hostinger vào ô Mật khẩu SMTP.</li>
+                    <li><strong>Báo lỗi không kết nối được SMTP / Timeout:</strong> Thử đổi <strong>Cổng SMTP</strong> giữa <code>465 (SSL)</code> và <code>587 (TLS)</code>, bấm <strong>Lưu Cài Đặt</strong> rồi kiểm tra lại.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div class="notify-actions">
+            <button type="button" class="btn btn-primary" id="btn-save-notify">Lưu Cài Đặt Gmail</button>
+            <button type="button" class="btn btn-outline" id="btn-test-notify">Gửi Email Kiểm Tra Ngay</button>
+          </div>
+          <p class="small-note" id="notify-msg" hidden></p>
+        </div>
+
+        <div class="editor-card padded-card head-scripts-card" id="head-scripts-card">
+          <div class="notify-card-head">
+            <div>
+              <h3>Gắn Script Theo Dõi Traffic (&lt;head&gt; — Google Tag / Analytics / Search Console)</h3>
+              <p class="small-muted">Dán trực tiếp mã <code>&lt;script&gt;...&lt;/script&gt;</code> (Google Tag Manager, Google Analytics 4, Meta Pixel...) hoặc thẻ <code>&lt;meta ... /&gt;</code> vào bên dưới. Hệ thống sẽ gắn thẳng vào <code>&lt;head&gt;</code> của <code>index.html</code>.</p>
+            </div>
+            <a href="https://tagmanager.google.com/" target="_blank" rel="noopener noreferrer" class="guide-link-btn">Mở Google Tag Manager &#8599;</a>
+          </div>
+
+          <div class="field-box">
+            <label for="head-scripts-input">Đoạn mã Script gắn vào &lt;head&gt;</label>
+            <textarea id="head-scripts-input" class="script-code-input" rows="7" spellcheck="false" placeholder="<script async src=&quot;https://www.googletagmanager.com/gtm.js?id=...&quot;></script>">&lt;script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5VCFQR2Z"&gt;&lt;/script&gt;
+&lt;script&gt;
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+&lt;/script&gt;</textarea>
+            <small>Thẻ xác minh Search Console (<code>google-site-verification</code>) vẫn được giữ nguyên phía trên trong <code>index.html</code>; bạn có thể thay đổi hoặc dán thêm các thẻ <code>&lt;script&gt;</code> / <code>&lt;meta&gt;</code> khác rồi bấm Lưu.</small>
+          </div>
+
+          <div class="notify-actions">
+            <button type="button" class="btn btn-primary" id="btn-save-head-scripts">Lưu &amp; Gắn Script Vào &lt;head&gt;</button>
+          </div>
+          <p class="small-note" id="head-scripts-msg" hidden></p>
+        </div>
+      </div>
+
+      <div class="editor-card padded-card guide-card">
+        <h3>Hướng Dẫn Đồng Bộ Dữ Liệu Theo Từng Môi Trường</h3>
+        <ul>
+          <li><strong>Chạy thử trên máy tính (VS Code / Live Server):</strong> Mở <code>index.html</code> và <code>admin.html</code> cùng máy chủ Live Server. Mọi chỉnh sửa text &amp; hình ảnh trong Admin sẽ cập nhật ngay sang trang Landing Page; mọi đơn khách điền sẽ hiển thị tức thì ở Tab 3 để bạn xuất file CSV/Excel.</li>
+          <li><strong>Khi tải thẳng thư mục lên Hostinger (Hosting PHP thông thường):</strong> Chỉ cần upload toàn bộ thư mục này lên <code>public_html</code>. Trang Admin tự kết nối <code>api.php</code> để lưu text, tải file ảnh gốc vào <code>assets/uploads/</code>, xóa/thay thế ảnh và lưu đơn hàng trực tiếp trên server cho tất cả khách hàng.</li>
+          <li><strong>Khi dùng WordPress trên Hostinger:</strong> Hãy cài file plugin <code>phiten-active-tee-landing-wp.zip</code> vào WP Admin — plugin đã tích hợp sẵn trình chỉnh sửa Text và nút xuất CSV tổng hợp ngay trong mục <strong>Phiten Active Tee</strong> của WordPress Admin.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="data/default-content.js?v=20261228a"></script>
+  <script src="admin.js?v=20261228a"></script>
+</body>
+</html>
