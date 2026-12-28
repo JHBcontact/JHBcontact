@@ -230,6 +230,6 @@ window.PHITEN_DEFAULT_CONTENT = {
     showroomHotline: "08658 99088",
     email: "contact@japanhealthbeauty.vn",
     policiesTitle: "Chính Sách & Quy Định",
-    bctUrl: "http://online.gov.vn/Home/WebDetails/113736"
+    bctUrl: "https://online.gov.vn/nen-tang/2be2e663-5fbe-4353-9dab-08fec0d61fe0"
   }
 };

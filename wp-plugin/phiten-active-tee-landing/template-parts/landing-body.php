@@ -11,6 +11,7 @@ $img_arrow_down = isset( $slot_src ) ? $slot_src( 'arrowDown', 'arrow-down.png' 
 $img_icon_blue  = isset( $slot_src ) ? $slot_src( 'iconBlue', 'icon-blue.png' ) : ( $assets_url . 'icon-blue.png' );
 $img_icon_white = isset( $slot_src ) ? $slot_src( 'iconWhite', 'icon-white.png' ) : ( $assets_url . 'icon-white.png' );
 $img_icon_zalo  = isset( $slot_src ) ? $slot_src( 'iconZalo', 'icon-zalo.png' ) : ( $assets_url . 'icon-zalo.png' );
+$img_logo_bct   = $assets_url . 'logo-bct.png';
 $img_first_tee  = isset( $first_shirt ) ? $first_shirt : ( $assets_url . 'shirt-navy-front.png' );
 ?>
 <div class="phiten-lp-root" id="top">
@@ -535,15 +536,8 @@ $img_first_tee  = isset( $first_shirt ) ? $first_shirt : ( $assets_url . 'shirt-
         </p>
         <p>Website: <a href="https://phiten.vn" target="_blank" rel="noopener" id="footer-site-link"><span data-text="footer.websiteLabel">phiten.vn</span> ↗</a></p>
         <div class="footer-bct-wrap" id="footer-bct-wrap">
-          <a href="http://online.gov.vn/Home/WebDetails/113736" target="_blank" rel="noopener noreferrer" id="footer-bct-link" class="footer-bct-badge" aria-label="Đã thông báo Bộ Công Thương">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" fill="#1d63dc" />
-              <path d="M7.5 12.3l3 3 6-6.2" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span class="footer-bct-badge-text">
-              <small>ĐÃ THÔNG BÁO</small>
-              <strong>BỘ CÔNG THƯƠNG</strong>
-            </span>
+          <a href="https://online.gov.vn/nen-tang/2be2e663-5fbe-4353-9dab-08fec0d61fe0" target="_blank" rel="noopener noreferrer" id="footer-bct-link" class="footer-bct-badge" title="Đã xác nhận với Bộ Công Thương" aria-label="Đã xác nhận với Bộ Công Thương">
+            <img src="<?php echo esc_url( $img_logo_bct ); ?>" alt="Đã xác nhận với Bộ Công Thương" class="footer-bct-img" />
           </a>
         </div>
       </div>

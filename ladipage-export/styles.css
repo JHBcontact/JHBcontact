@@ -2700,12 +2700,10 @@ body.admin-bar .order-section {
 .footer-bct-badge {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 7px 12px;
+  padding: 5px 9px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.96);
   border: 1px solid rgba(191, 219, 254, 0.9);
-  color: #0d3b8c !important;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
@@ -2713,27 +2711,14 @@ body.admin-bar .order-section {
 .footer-bct-badge:hover {
   transform: translateY(-1px);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
-  color: #0d3b8c !important;
 }
 
-.footer-bct-badge-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-
-.footer-bct-badge-text small {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: #1d63dc;
-}
-
-.footer-bct-badge-text strong {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  color: #0b2c6b;
+.footer-bct-img {
+  height: 44px;
+  width: auto;
+  max-width: 100%;
+  display: block;
+  object-fit: contain;
 }
 
 .footer-zalo-row {
