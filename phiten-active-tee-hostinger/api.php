@@ -998,7 +998,7 @@ if ($action === 'delete_media' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 function detectDefaultAdminUrl(): string {
     $host = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
     if ($host === '') {
-        return 'https://phiten-vietnam.com/admin';
+        return 'https://phiten.vn/phiten-active-tee/admin';
     }
     $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
         || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443)
@@ -1249,7 +1249,7 @@ function sendViaSmtp(array $cfg, array $recipients, string $encodedSubject, stri
         return ['sent' => false, 'method' => 'smtp', 'detail' => "SMTP không phản hồi 220: {$greet}"];
     }
 
-    $ehloHost = preg_replace('/[^a-zA-Z0-9.-]/', '', explode(':', (string)($_SERVER['HTTP_HOST'] ?? 'phiten-vietnam.com'))[0]) ?: 'phiten-vietnam.com';
+    $ehloHost = preg_replace('/[^a-zA-Z0-9.-]/', '', explode(':', (string)($_SERVER['HTTP_HOST'] ?? 'phiten.vn'))[0]) ?: 'phiten.vn';
     [$ok, $c, $r] = smtpSendCommand($sock, "EHLO {$ehloHost}", [250]);
     if (!$ok) {
         @fclose($sock);
@@ -1363,9 +1363,9 @@ function sendOrderNotificationEmail(string $notifyFile, array $order, bool $isTe
         return sendViaSmtp($cfg, $recipients, $built['subjectEncoded'], $built['html'], $replyTo);
     }
 
-    $host = preg_replace('/[^a-zA-Z0-9.-]/', '', explode(':', (string)($_SERVER['HTTP_HOST'] ?? 'phiten-vietnam.com'))[0]);
+    $host = preg_replace('/[^a-zA-Z0-9.-]/', '', explode(':', (string)($_SERVER['HTTP_HOST'] ?? 'phiten.vn'))[0]);
     if ($host === '' || $host === 'localhost' || filter_var($host, FILTER_VALIDATE_IP)) {
-        $host = 'phiten-vietnam.com';
+        $host = 'phiten.vn';
     }
     $fromName = '=?UTF-8?B?' . base64_encode('Phiten Active Tee') . '?=';
     $fromAddr = 'no-reply@' . $host;

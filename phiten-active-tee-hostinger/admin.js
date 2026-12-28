@@ -1933,7 +1933,7 @@
     if (window.location.protocol === "http:" || window.location.protocol === "https:") {
       return window.location.href.split("?")[0].split("#")[0];
     }
-    return "https://phiten-vietnam.com/admin";
+    return "https://phiten.vn/phiten-active-tee/admin";
   }
 
   function showNotifyMessage(text, isError) {

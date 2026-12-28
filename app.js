@@ -1770,6 +1770,8 @@
     const hotline = escapeHtml(ct.hotlineNumber || "0353 300 088");
     const showroomHotline = escapeHtml(lg.showroomHotline || "08658 99088");
     const email = escapeHtml(lg.email || "contact@japanhealthbeauty.vn");
+    const rawHost = String(window.location.hostname || "").replace(/^www\./i, "");
+    const siteHost = escapeHtml(rawHost && !/^(localhost|127\.0\.0\.1)$/i.test(rawHost) ? rawHost : "phiten.vn");
 
     return {
       privacy: {
@@ -1777,7 +1779,7 @@
         html: `
           <div class="policy-doc-block">
             <h4>1. Mục đích và phạm vi thu thập thông tin</h4>
-            <p>Khi quý khách đặt hàng trên website <strong>phiten-vietnam.com</strong>, chúng tôi chỉ thu thập các thông tin cần thiết để xác nhận và giao đơn hàng gồm: <strong>Họ và tên, Số điện thoại / Zalo, Email, Địa chỉ nhận hàng, Ghi chú đơn hàng</strong> cùng thông tin sản phẩm (màu áo, size, số lượng, phương thức thanh toán).</p>
+            <p>Khi quý khách đặt hàng trên website <strong>${siteHost}</strong>, chúng tôi chỉ thu thập các thông tin cần thiết để xác nhận và giao đơn hàng gồm: <strong>Họ và tên, Số điện thoại / Zalo, Email, Địa chỉ nhận hàng, Ghi chú đơn hàng</strong> cùng thông tin sản phẩm (màu áo, size, số lượng, phương thức thanh toán).</p>
           </div>
           <div class="policy-doc-block">
             <h4>2. Phạm vi sử dụng thông tin</h4>
@@ -1888,7 +1890,7 @@
         html: `
           <div class="policy-doc-block">
             <h4>1. Thông tin thương nhân vận hành website</h4>
-            <p>Website thương mại điện tử bán hàng <strong>phiten-vietnam.com</strong> thuộc sở hữu và vận hành bởi <strong>${company}</strong> (${license}).</p>
+            <p>Website thương mại điện tử bán hàng <strong>${siteHost}</strong> thuộc sở hữu và vận hành bởi <strong>${company}</strong> (${license}).</p>
           </div>
           <div class="policy-doc-block">
             <h4>2. Điều kiện thực hiện giao dịch</h4>

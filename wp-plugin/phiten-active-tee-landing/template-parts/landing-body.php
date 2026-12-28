@@ -534,8 +534,8 @@ $img_first_tee  = isset( $first_shirt ) ? $first_shirt : ( $assets_url . 'shirt-
           <span>Zalo OA: <a href="https://oa.zalo.me/phitenvietnam" target="_blank" rel="noopener" id="footer-zalo-link"><span data-text="contact.zaloName">Phiten Vietnam</span></a></span>
         </p>
         <p>Website: <a href="https://phiten.vn" target="_blank" rel="noopener" id="footer-site-link"><span data-text="footer.websiteLabel">phiten.vn</span> ↗</a></p>
-        <div class="footer-bct-wrap" id="footer-bct-wrap" hidden>
-          <a href="#" target="_blank" rel="noopener noreferrer" id="footer-bct-link" class="footer-bct-badge" aria-label="Đã thông báo Bộ Công Thương">
+        <div class="footer-bct-wrap" id="footer-bct-wrap">
+          <a href="http://online.gov.vn/Home/WebDetails/113736" target="_blank" rel="noopener noreferrer" id="footer-bct-link" class="footer-bct-badge" aria-label="Đã thông báo Bộ Công Thương">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
               <circle cx="12" cy="12" r="10" fill="#1d63dc" />
               <path d="M7.5 12.3l3 3 6-6.2" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
