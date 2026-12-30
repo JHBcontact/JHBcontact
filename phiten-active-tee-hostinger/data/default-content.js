@@ -57,6 +57,7 @@ window.PHITEN_DEFAULT_CONTENT = {
       tint: "#edf2fb",
       frontImg: "shirt-navy-front.png",
       backImg: "shirt-navy-back.png",
+      orderImg: "shirt-navy-3d.png",
       desc: "Tông xanh navy trầm mạnh mẽ, tôn dáng vững chãi trên mọi sân đấu."
     },
     {
@@ -67,6 +68,7 @@ window.PHITEN_DEFAULT_CONTENT = {
       tint: "#eafafc",
       frontImg: "shirt-aqua-front.png",
       backImg: "shirt-aqua-back.png",
+      orderImg: "shirt-aqua-3d.png",
       desc: "Sắc xanh ngọc tươi mát, mang lại cảm giác nhẹ nhàng và linh hoạt."
     },
     {
@@ -77,6 +79,7 @@ window.PHITEN_DEFAULT_CONTENT = {
       tint: "#f3fbe9",
       frontImg: "shirt-green-front.png",
       backImg: "shirt-green-back.png",
+      orderImg: "shirt-green-3d.png",
       desc: "Xanh bơ trẻ trung đầy sức sống, logo xanh đậm đồng bộ tinh tế."
     },
     {
@@ -87,6 +90,7 @@ window.PHITEN_DEFAULT_CONTENT = {
       tint: "#fdf0f6",
       frontImg: "shirt-pink-front.png",
       backImg: "shirt-pink-back.png",
+      orderImg: "shirt-pink-3d.png",
       desc: "Hồng rạng rỡ nổi bật phong cách riêng cho cả tập luyện lẫn dạo phố."
     },
     {
@@ -97,6 +101,7 @@ window.PHITEN_DEFAULT_CONTENT = {
       tint: "#fff3eb",
       frontImg: "shirt-orange-front.png",
       backImg: "shirt-orange-back.png",
+      orderImg: "shirt-orange-3d.png",
       desc: "Cam rực rỡ bùng nổ năng lượng, dễ nhận diện nổi bật giữa sân thi đấu."
     }
   ],

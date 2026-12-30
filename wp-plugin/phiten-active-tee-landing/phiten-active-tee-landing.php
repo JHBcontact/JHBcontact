@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Phiten Active Tee Landing Page
  * Description: Landing page Phiten Active Tee Spring 2027 (5 sắc màu - 5 cá tính), kèm trang Admin chỉnh sửa nội dung text và xuất file tổng hợp đơn hàng CSV.
- * Version: 2.3.0
+ * Version: 2.4.0
  * Author: Phiten Vietnam
  */
 
@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PHITEN_AT_VERSION', '2.3.0' );
+define( 'PHITEN_AT_VERSION', '2.4.0' );
 define( 'PHITEN_AT_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PHITEN_AT_URL', plugin_dir_url( __FILE__ ) );
 define( 'PHITEN_AT_OPT_CONTENT', 'phiten_at_content_v2' );
@@ -257,11 +257,18 @@ function phiten_at_render_markup() {
 		}
 		return $assets_url . $default_file;
 	};
-	$saved_colors = ( is_array( $saved ) && isset( $saved['colors'] ) && is_array( $saved['colors'] ) ) ? $saved['colors'] : array();
-	$first_color  = ( isset( $saved_colors[0] ) && is_array( $saved_colors[0] ) ) ? $saved_colors[0] : null;
-	$first_shirt  = $assets_url . 'shirt-navy-front.png';
+	$saved_colors      = ( is_array( $saved ) && isset( $saved['colors'] ) && is_array( $saved['colors'] ) ) ? $saved['colors'] : array();
+	$first_color       = ( isset( $saved_colors[0] ) && is_array( $saved_colors[0] ) ) ? $saved_colors[0] : null;
+	$first_shirt       = $assets_url . 'shirt-navy-front.png';
+	$first_order_shirt = $assets_url . 'shirt-navy-3d.png';
 	if ( $first_color && array_key_exists( 'frontImg', $first_color ) ) {
 		$first_shirt = phiten_at_resolve_media_url( $first_color['frontImg'], $assets_url );
+	}
+	if ( $first_color && array_key_exists( 'orderImg', $first_color ) ) {
+		$resolved_order = phiten_at_resolve_media_url( $first_color['orderImg'], $assets_url );
+		$first_order_shirt = '' !== $resolved_order ? $resolved_order : $first_shirt;
+	} elseif ( $first_color && array_key_exists( 'frontImg', $first_color ) ) {
+		$first_order_shirt = $first_shirt;
 	}
 	ob_start();
 	include PHITEN_AT_DIR . 'template-parts/landing-body.php';
@@ -1162,11 +1169,12 @@ function phiten_at_render_admin_page() {
 						h += '<button type="button" class="button wp-reset-slot" data-k="'+k+'">Mặc định</button>';
 						h += '</div></td></tr>';
 					});
-					h += '</table><h3>2. Hình Ảnh 5 Màu Áo (Mặt Trước &amp; Mặt Sau)</h3><table class="form-table">';
+					h += '</table><h3>2. Hình Ảnh 5 Màu Áo (Mặt Trước, Mặt Sau &amp; Ảnh 3D Đặt Hàng)</h3><table class="form-table">';
+					var wpSideLabels = { frontImg: 'Mặt trước', backImg: 'Mặt sau', orderImg: 'Ảnh 3D (Đặt hàng)' };
 					(merged.colors || []).forEach(function(c, idx){
-						['frontImg','backImg'].forEach(function(side){
+						['frontImg','backImg','orderImg'].forEach(function(side){
 							var src = resolveSrc(c[side]);
-							h += '<tr><th>'+c.name+' ('+(side==='frontImg'?'Mặt trước':'Mặt sau')+')</th><td>';
+							h += '<tr><th>'+c.name+' ('+(wpSideLabels[side]||side)+')</th><td>';
 							h += '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">';
 							h += src ? '<img src="'+src+'" style="height:56px;width:auto;border:1px solid #d5e0ef;padding:4px;border-radius:6px" />' : '<span style="color:#94a3b8">Đã xóa</span>';
 							h += '<input type="text" class="regular-text" data-wp-c="'+idx+':'+side+'" value="'+String(c[side]||'').replace(/"/g,'&quot;')+'" />';

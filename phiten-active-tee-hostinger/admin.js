@@ -83,6 +83,7 @@
     "iconZalo",
     "frontImg",
     "backImg",
+    "orderImg",
     "img"
   ]);
 
@@ -806,6 +807,7 @@
     (content.colors || []).forEach((c) => {
       html += `<option value="color:${escapeHtml(c.key)}:frontImg">Áo ${escapeHtml(c.name)} (Mặt trước)</option>`;
       html += `<option value="color:${escapeHtml(c.key)}:backImg">Áo ${escapeHtml(c.name)} (Mặt sau)</option>`;
+      html += `<option value="color:${escapeHtml(c.key)}:orderImg">Áo ${escapeHtml(c.name)} (Ảnh 3D Đặt hàng)</option>`;
     });
     html += '<option value="lookbook:new">+ Thêm vào Ảnh Thực Tế (Lookbook)</option>';
     return html;
@@ -822,7 +824,7 @@
       const ck = parts[1];
       const field = parts[2];
       const col = (content.colors || []).find((c) => c.key === ck);
-      if (col && (field === "frontImg" || field === "backImg")) col[field] = mediaPath;
+      if (col && (field === "frontImg" || field === "backImg" || field === "orderImg")) col[field] = mediaPath;
     } else if (targetSpec === "lookbook:new") {
       if (!content.lookbook) content.lookbook = { items: [] };
       if (!Array.isArray(content.lookbook.items)) content.lookbook.items = [];
@@ -980,54 +982,51 @@
       });
     }
 
-    // 3. 5 Shirt Colors Front & Back Images
+    // 3. 5 Shirt Colors Front, Back & 3D Order Preview Images
+    const COLOR_IMAGE_SIDES = [
+      { field: "frontImg", label: "Mặt trước", altSuffix: "mặt trước" },
+      { field: "backImg", label: "Mặt sau", altSuffix: "mặt sau" },
+      { field: "orderImg", label: "Ảnh 3D (Đặt hàng)", altSuffix: "ảnh 3D đặt hàng" }
+    ];
+    const SIDE_LABEL_MAP = {
+      frontImg: "Mặt trước",
+      backImg: "Mặt sau",
+      orderImg: "Ảnh 3D (Đặt hàng)"
+    };
     const colorImgGrid = document.getElementById("color-images-grid");
     if (colorImgGrid) {
       const defColors = (window.PHITEN_DEFAULT_CONTENT && window.PHITEN_DEFAULT_CONTENT.colors) || [];
       colorImgGrid.innerHTML = (content.colors || [])
         .map((c, idx) => {
-          const fSrc = resolveAdminAssetSrc(c.frontImg);
-          const bSrc = resolveAdminAssetSrc(c.backImg);
+          const sidesHtml = COLOR_IMAGE_SIDES.map((s) => {
+            const val = c[s.field] || "";
+            const src = resolveAdminAssetSrc(val);
+            return `
+              <div class="color-side-box">
+                <div class="img-slot-title">${escapeHtml(s.label)}</div>
+                <div class="img-thumb-box is-compact">
+                  ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(c.name)} ${escapeHtml(s.altSuffix)}" />` : '<span class="img-thumb-empty">Đã xóa</span>'}
+                </div>
+                <input type="text" data-color-img-idx="${idx}" data-color-img-field="${escapeHtml(s.field)}" value="${escapeHtml(val)}" placeholder="Chưa có ảnh..." />
+                <div class="img-actions-row">
+                  <label class="btn btn-primary btn-xs file-btn">
+                    Thay thế
+                    <input type="file" accept="image/*" hidden data-color-upload="${idx}:${escapeHtml(s.field)}" />
+                  </label>
+                  <button type="button" class="btn btn-outline btn-xs" data-color-pick="${idx}:${escapeHtml(s.field)}">Từ kho</button>
+                  <button type="button" class="btn btn-xs btn-danger-outline" data-color-clear="${idx}:${escapeHtml(s.field)}">Xóa</button>
+                  <button type="button" class="btn btn-outline btn-xs" data-color-restore="${idx}:${escapeHtml(s.field)}">Mặc định</button>
+                </div>
+              </div>
+            `;
+          }).join("");
           return `
             <div class="color-img-card">
               <div class="sub-box-title">
                 <span class="dot-mini" style="background:${escapeHtml(c.hex)}"></span>
                 <span>${escapeHtml(c.name)} (${escapeHtml(c.key)})</span>
               </div>
-              <div class="color-img-sides">
-                <div class="color-side-box">
-                  <div class="img-slot-title">Mặt trước</div>
-                  <div class="img-thumb-box is-compact">
-                    ${fSrc ? `<img src="${escapeHtml(fSrc)}" alt="${escapeHtml(c.name)} mặt trước" />` : '<span class="img-thumb-empty">Đã xóa</span>'}
-                  </div>
-                  <input type="text" data-color-img-idx="${idx}" data-color-img-field="frontImg" value="${escapeHtml(c.frontImg || "")}" placeholder="Chưa có ảnh..." />
-                  <div class="img-actions-row">
-                    <label class="btn btn-primary btn-xs file-btn">
-                      Thay thế
-                      <input type="file" accept="image/*" hidden data-color-upload="${idx}:frontImg" />
-                    </label>
-                    <button type="button" class="btn btn-outline btn-xs" data-color-pick="${idx}:frontImg">Từ kho</button>
-                    <button type="button" class="btn btn-xs btn-danger-outline" data-color-clear="${idx}:frontImg">Xóa</button>
-                    <button type="button" class="btn btn-outline btn-xs" data-color-restore="${idx}:frontImg">Mặc định</button>
-                  </div>
-                </div>
-                <div class="color-side-box">
-                  <div class="img-slot-title">Mặt sau</div>
-                  <div class="img-thumb-box is-compact">
-                    ${bSrc ? `<img src="${escapeHtml(bSrc)}" alt="${escapeHtml(c.name)} mặt sau" />` : '<span class="img-thumb-empty">Đã xóa</span>'}
-                  </div>
-                  <input type="text" data-color-img-idx="${idx}" data-color-img-field="backImg" value="${escapeHtml(c.backImg || "")}" placeholder="Chưa có ảnh..." />
-                  <div class="img-actions-row">
-                    <label class="btn btn-primary btn-xs file-btn">
-                      Thay thế
-                      <input type="file" accept="image/*" hidden data-color-upload="${idx}:backImg" />
-                    </label>
-                    <button type="button" class="btn btn-outline btn-xs" data-color-pick="${idx}:backImg">Từ kho</button>
-                    <button type="button" class="btn btn-xs btn-danger-outline" data-color-clear="${idx}:backImg">Xóa</button>
-                    <button type="button" class="btn btn-outline btn-xs" data-color-restore="${idx}:backImg">Mặc định</button>
-                  </div>
-                </div>
-              </div>
+              <div class="color-img-sides">${sidesHtml}</div>
             </div>
           `;
         })
@@ -1055,7 +1054,8 @@
           const [idxStr, field] = btn.dataset.colorPick.split(":");
           const idx = Number(idxStr);
           const col = content.colors[idx];
-          openMediaPicker(`Chọn ảnh cho áo ${col ? col.name : ""} (${field === "frontImg" ? "Mặt trước" : "Mặt sau"})`, (path) => {
+          const sideLabel = SIDE_LABEL_MAP[field] || field;
+          openMediaPicker(`Chọn ảnh cho áo ${col ? col.name : ""} (${sideLabel})`, (path) => {
             if (content.colors[idx]) content.colors[idx][field] = path;
             saveContent(content, "images-toast", "Đã cập nhật ảnh áo!");
           });
@@ -1291,6 +1291,7 @@
         if (def.colors && def.colors[idx]) {
           c.frontImg = def.colors[idx].frontImg;
           c.backImg = def.colors[idx].backImg;
+          c.orderImg = def.colors[idx].orderImg;
         }
       });
       if (def.lookbook && Array.isArray(def.lookbook.items)) {

@@ -21,6 +21,7 @@
     "iconZalo",
     "frontImg",
     "backImg",
+    "orderImg",
     "img"
   ]);
   const LEGACY_TEXT_MAP = {
@@ -271,7 +272,7 @@
 
   function preloadShirtImages() {
     getValidColors().forEach((c) => {
-      [c.frontImg, c.backImg].forEach((file) => {
+      [c.frontImg, c.backImg, c.orderImg].forEach((file) => {
         const src = resolveAssetSrc(file);
         if (src) {
           const im = new Image();
@@ -1461,7 +1462,7 @@
       .map((key, idx) => {
         const c = getColorObj(key);
         if (!c) return "";
-        const imgSrc = resolveAssetSrc(c.frontImg || c.backImg);
+        const imgSrc = resolveAssetSrc(c.orderImg || c.frontImg || c.backImg);
         if (!imgSrc) return "";
         // First selected color stays on top; each subsequent layer shifts -40px left underneath
         const z = count - idx;

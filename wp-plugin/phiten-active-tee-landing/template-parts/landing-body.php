@@ -12,7 +12,8 @@ $img_icon_blue  = isset( $slot_src ) ? $slot_src( 'iconBlue', 'icon-blue.png' ) 
 $img_icon_white = isset( $slot_src ) ? $slot_src( 'iconWhite', 'icon-white.png' ) : ( $assets_url . 'icon-white.png' );
 $img_icon_zalo  = isset( $slot_src ) ? $slot_src( 'iconZalo', 'icon-zalo.png' ) : ( $assets_url . 'icon-zalo.png' );
 $img_logo_bct   = $assets_url . 'logo-bct.png';
-$img_first_tee  = isset( $first_shirt ) ? $first_shirt : ( $assets_url . 'shirt-navy-front.png' );
+$img_first_tee       = isset( $first_shirt ) ? $first_shirt : ( $assets_url . 'shirt-navy-front.png' );
+$img_first_order_tee = isset( $first_order_shirt ) ? $first_order_shirt : ( $assets_url . 'shirt-navy-3d.png' );
 ?>
 <div class="phiten-lp-root" id="top">
   <!-- Floating Quick Navigation (appears only after scrolling past Banner 1) -->
@@ -324,7 +325,7 @@ $img_first_tee  = isset( $first_shirt ) ? $first_shirt : ( $assets_url . 'shirt-
 
           <div class="selected-preview-card">
             <div class="selected-preview-thumb" id="order-preview-thumb">
-              <img src="<?php echo $esc_media( $img_first_tee ); ?>" alt="Xem trước áo đang chọn" id="order-preview-img"<?php echo '' === $img_first_tee ? ' hidden' : ''; ?> />
+              <img src="<?php echo $esc_media( $img_first_order_tee ); ?>" alt="Xem trước áo đang chọn" id="order-preview-img"<?php echo '' === $img_first_order_tee ? ' hidden' : ''; ?> />
             </div>
             <div class="selected-preview-info">
               <span class="preview-label">Sản phẩm đang chọn</span>
