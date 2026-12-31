@@ -239,8 +239,8 @@
               markTabAuthenticated();
               csrfToken = json.csrfToken || "";
               isAuthenticated = true;
-              showAdminWorkspace();
               await loadFromPhp();
+              showAdminWorkspace();
               return;
             }
           }
@@ -314,6 +314,7 @@
     renderEditor();
     renderImageManager();
     renderOrders();
+    renderInventoryManager();
   }
 
   async function refreshPhpMedia() {
@@ -355,18 +356,22 @@
     renderEditor();
     renderImageManager();
     renderOrders();
+    renderInventoryManager();
   }
 
-  // Tabs (keep text edits intact when switching tabs)
+  // Tabs (keep text, image & inventory edits intact when switching tabs)
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const currentPanel = document.querySelector(".tab-panel.active");
       if (currentPanel && currentPanel.id === "tab-content" && btn.dataset.tab !== "tab-content") {
         content = collectEditorContent();
         renderImageManager();
+        renderInventoryManager();
       } else if (currentPanel && currentPanel.id === "tab-images" && btn.dataset.tab !== "tab-images") {
         syncImageManagerInputsToContent();
         renderEditor();
+      } else if (currentPanel && currentPanel.id === "tab-inventory" && btn.dataset.tab !== "tab-inventory") {
+        syncInventoryInputsToContent();
       }
       document.querySelectorAll(".tab-btn").forEach((b) => {
         b.classList.remove("active");
@@ -558,6 +563,7 @@
     renderEditor();
     renderImageManager();
     renderOrders();
+    renderInventoryManager();
     return ok;
   }
 
@@ -1533,13 +1539,25 @@
   }
 
   async function updateOrderStatus(id, status) {
+    const prevOrders = orders.slice();
     orders = orders.map((o) => (o.id === id ? Object.assign({}, o, { status }) : o));
     if (phpMode) {
-      await apiFetch("api.php?action=update_order_status", {
+      const res = await apiFetch("api.php?action=update_order_status", {
         method: "POST",
         headers: { "Content-Type": "application/json; charset=UTF-8" },
         body: JSON.stringify({ id, status })
       });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || (json && json.success === false)) {
+        orders = prevOrders;
+        alert((json && json.message) || "Không thể cập nhật trạng thái đơn hàng.");
+        renderOrders();
+        return;
+      }
+      if (json && json.inventory) {
+        content.inventory = json.inventory;
+        renderInventoryManager();
+      }
     } else {
       localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
     }
@@ -1550,11 +1568,16 @@
     if (!confirm("Xóa đơn hàng " + id + " khỏi danh sách?")) return;
     orders = orders.filter((o) => o.id !== id);
     if (phpMode) {
-      await apiFetch("api.php?action=delete_order", {
+      const res = await apiFetch("api.php?action=delete_order", {
         method: "POST",
         headers: { "Content-Type": "application/json; charset=UTF-8" },
         body: JSON.stringify({ id })
       });
+      const json = await res.json().catch(() => null);
+      if (json && json.inventory) {
+        content.inventory = json.inventory;
+        renderInventoryManager();
+      }
     } else {
       localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
     }
@@ -1783,6 +1806,330 @@
     triggerDownload(`tong-hop-don-ao-phiten-${stamp}.xls`, "\uFEFF" + xlsHtml, "application/vnd.ms-excel;charset=utf-8");
   });
 
+  // =========================================================================
+  // TAB 5: INVENTORY / STOCK MANAGEMENT (Color x Size Matrix)
+  // =========================================================================
+
+  function getInventorySizes() {
+    const rows = (content.sizeGuide && content.sizeGuide.rows) || [];
+    const sizes = rows
+      .map((r) => String((r && r.size) || "").trim().toUpperCase())
+      .filter(Boolean);
+    return sizes.length > 0 ? sizes : ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
+  }
+
+  function sanitizeStockQty(val) {
+    const n = Math.floor(Number(val));
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.min(99999, n);
+  }
+
+  function getDefaultCellStock(colorKey, size) {
+    const defInv = (window.PHITEN_DEFAULT_CONTENT && window.PHITEN_DEFAULT_CONTENT.inventory) || {};
+    if (defInv[colorKey] && defInv[colorKey][size] !== undefined) {
+      return sanitizeStockQty(defInv[colorKey][size]);
+    }
+    return 20;
+  }
+
+  function ensureInventoryMatrix() {
+    const sizes = getInventorySizes();
+    const colors = content.colors || [];
+    if (!content.inventory || typeof content.inventory !== "object") {
+      content.inventory = {};
+    }
+    colors.forEach((c) => {
+      if (!c || !c.key) return;
+      if (!content.inventory[c.key] || typeof content.inventory[c.key] !== "object") {
+        content.inventory[c.key] = {};
+      }
+      sizes.forEach((sz) => {
+        if (content.inventory[c.key][sz] === undefined || content.inventory[c.key][sz] === null) {
+          content.inventory[c.key][sz] = getDefaultCellStock(c.key, sz);
+        } else {
+          content.inventory[c.key][sz] = sanitizeStockQty(content.inventory[c.key][sz]);
+        }
+      });
+    });
+    if (!content.stockSettings || typeof content.stockSettings !== "object") {
+      content.stockSettings = { autoDeduct: true };
+    } else if (content.stockSettings.autoDeduct === undefined) {
+      content.stockSettings.autoDeduct = true;
+    }
+  }
+
+  function refreshInventoryKpisAndBadges() {
+    ensureInventoryMatrix();
+    const sizes = getInventorySizes();
+    const colors = content.colors || [];
+    let totalStock = 0;
+    let inStockCount = 0;
+    let lowCount = 0;
+    let outCount = 0;
+
+    colors.forEach((c) => {
+      let colorSum = 0;
+      sizes.forEach((sz) => {
+        const qty = sanitizeStockQty(content.inventory[c.key][sz]);
+        totalStock += qty;
+        colorSum += qty;
+        if (qty <= 0) {
+          outCount++;
+        } else {
+          inStockCount++;
+          if (qty <= 3) lowCount++;
+        }
+      });
+      const colorBadge = document.querySelector(`[data-inv-color-sum="${c.key}"]`);
+      if (colorBadge) {
+        colorBadge.textContent = colorSum > 0 ? `Tổng: ${colorSum} áo` : "Hết cả màu (0)";
+        colorBadge.classList.toggle("is-out", colorSum <= 0);
+      }
+    });
+
+    const totalEl = document.getElementById("inv-kpi-total");
+    const instockEl = document.getElementById("inv-kpi-instock");
+    const lowEl = document.getElementById("inv-kpi-low");
+    const outEl = document.getElementById("inv-kpi-out");
+    const tabOutBadge = document.getElementById("inventory-out-count");
+    const totalCells = colors.length * sizes.length;
+
+    if (totalEl) totalEl.textContent = `${totalStock.toLocaleString("vi-VN")} áo`;
+    if (instockEl) instockEl.textContent = `${inStockCount} / ${totalCells}`;
+    if (lowEl) lowEl.textContent = `${lowCount}`;
+    if (outEl) outEl.textContent = `${outCount}`;
+    if (tabOutBadge) {
+      tabOutBadge.textContent = outCount > 0 ? `Hết: ${outCount}` : "Đủ";
+      tabOutBadge.classList.toggle("is-alert", outCount > 0);
+    }
+  }
+
+  function syncInventoryInputsToContent() {
+    ensureInventoryMatrix();
+    const wrap = document.getElementById("inventory-matrix-wrap");
+    if (wrap) {
+      wrap.querySelectorAll(".inv-qty-input").forEach((inp) => {
+        const ck = inp.dataset.invColor;
+        const sz = inp.dataset.invSize;
+        if (ck && sz && content.inventory[ck]) {
+          content.inventory[ck][sz] = sanitizeStockQty(inp.value);
+        }
+      });
+    }
+    const autoEl = document.getElementById("inv-auto-deduct");
+    if (autoEl) {
+      content.stockSettings = Object.assign({}, content.stockSettings, {
+        autoDeduct: !!autoEl.checked
+      });
+    }
+  }
+
+  function updateInvCellVisual(colorKey, size, qty) {
+    const safeQty = sanitizeStockQty(qty);
+    const cellBox = document.querySelector(`[data-inv-cell="${colorKey}__${size}"]`);
+    if (!cellBox) return;
+    cellBox.classList.toggle("is-out", safeQty <= 0);
+    cellBox.classList.toggle("is-low", safeQty > 0 && safeQty <= 3);
+    const stateEl = cellBox.querySelector(".inv-cell-state");
+    if (stateEl) {
+      stateEl.textContent = safeQty <= 0 ? "Hết hàng" : safeQty <= 3 ? `Sắp hết (${safeQty})` : "Còn hàng";
+    }
+    const inp = cellBox.querySelector(".inv-qty-input");
+    if (inp && Number(inp.value) !== safeQty) {
+      inp.value = String(safeQty);
+    }
+  }
+
+  function renderInventoryManager() {
+    ensureInventoryMatrix();
+    const autoEl = document.getElementById("inv-auto-deduct");
+    if (autoEl) {
+      autoEl.checked = !(content.stockSettings && content.stockSettings.autoDeduct === false);
+    }
+
+    const wrap = document.getElementById("inventory-matrix-wrap");
+    if (!wrap) return;
+
+    const sizes = getInventorySizes();
+    const colors = content.colors || [];
+
+    const headCols = sizes.map((sz) => `<th>Size ${escapeHtml(sz)}</th>`).join("");
+    const bodyRows = colors
+      .map((c) => {
+        let colorSum = 0;
+        const cellsHtml = sizes
+          .map((sz) => {
+            const qty = sanitizeStockQty(content.inventory[c.key][sz]);
+            colorSum += qty;
+            const cls = qty <= 0 ? " is-out" : qty <= 3 ? " is-low" : "";
+            const stateTxt = qty <= 0 ? "Hết hàng" : qty <= 3 ? `Sắp hết (${qty})` : "Còn hàng";
+            return `
+              <td>
+                <div class="inv-cell-box${cls}" data-inv-cell="${escapeHtml(c.key)}__${escapeHtml(sz)}">
+                  <div class="inv-cell-stepper">
+                    <button type="button" class="inv-step-btn" data-inv-step="${escapeHtml(c.key)}:${escapeHtml(sz)}:-1" aria-label="Giảm ${escapeHtml(c.name)} Size ${escapeHtml(sz)}">&minus;</button>
+                    <input
+                      type="number"
+                      class="inv-qty-input"
+                      min="0"
+                      max="99999"
+                      data-inv-color="${escapeHtml(c.key)}"
+                      data-inv-size="${escapeHtml(sz)}"
+                      value="${qty}"
+                      aria-label="Số lượng ${escapeHtml(c.name)} Size ${escapeHtml(sz)}"
+                    />
+                    <button type="button" class="inv-step-btn" data-inv-step="${escapeHtml(c.key)}:${escapeHtml(sz)}:1" aria-label="Tăng ${escapeHtml(c.name)} Size ${escapeHtml(sz)}">+</button>
+                  </div>
+                  <span class="inv-cell-state">${escapeHtml(stateTxt)}</span>
+                </div>
+              </td>
+            `;
+          })
+          .join("");
+
+        return `
+          <tr class="inv-color-row">
+            <td>
+              <div class="inv-color-head">
+                <div class="inv-color-title">
+                  <span class="dot-mini" style="background:${escapeHtml(c.hex)}"></span>
+                  <span>${escapeHtml(c.name)}</span>
+                </div>
+                <div class="inv-color-meta">
+                  <span class="inv-color-sum-badge${colorSum <= 0 ? " is-out" : ""}" data-inv-color-sum="${escapeHtml(c.key)}">
+                    ${colorSum > 0 ? `Tổng: ${colorSum} áo` : "Hết cả màu (0)"}
+                  </span>
+                </div>
+                <div class="inv-quick-color-actions">
+                  <button type="button" class="btn btn-xs btn-danger-outline" data-inv-color-set="${escapeHtml(c.key)}:0">Hết hàng (=0)</button>
+                  <button type="button" class="btn btn-xs btn-outline" data-inv-color-set="${escapeHtml(c.key)}:20">Đủ 20/size</button>
+                </div>
+              </div>
+            </td>
+            ${cellsHtml}
+          </tr>
+        `;
+      })
+      .join("");
+
+    wrap.innerHTML = `
+      <table class="inventory-table">
+        <thead>
+          <tr>
+            <th>Màu áo</th>
+            ${headCols}
+          </tr>
+        </thead>
+        <tbody>
+          ${bodyRows}
+        </tbody>
+      </table>
+    `;
+
+    wrap.querySelectorAll(".inv-qty-input").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const ck = inp.dataset.invColor;
+        const sz = inp.dataset.invSize;
+        if (!ck || !sz) return;
+        const safeQty = inp.value === "" ? 0 : sanitizeStockQty(inp.value);
+        content.inventory[ck][sz] = safeQty;
+        const cellBox = inp.closest(".inv-cell-box");
+        if (cellBox) {
+          cellBox.classList.toggle("is-out", safeQty <= 0);
+          cellBox.classList.toggle("is-low", safeQty > 0 && safeQty <= 3);
+          const stateEl = cellBox.querySelector(".inv-cell-state");
+          if (stateEl) {
+            stateEl.textContent = safeQty <= 0 ? "Hết hàng" : safeQty <= 3 ? `Sắp hết (${safeQty})` : "Còn hàng";
+          }
+        }
+        refreshInventoryKpisAndBadges();
+      });
+      inp.addEventListener("change", () => {
+        const ck = inp.dataset.invColor;
+        const sz = inp.dataset.invSize;
+        if (!ck || !sz) return;
+        const safeQty = sanitizeStockQty(inp.value);
+        content.inventory[ck][sz] = safeQty;
+        updateInvCellVisual(ck, sz, safeQty);
+        refreshInventoryKpisAndBadges();
+      });
+    });
+
+    wrap.querySelectorAll("[data-inv-step]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const parts = btn.dataset.invStep.split(":");
+        const ck = parts[0];
+        const sz = parts[1];
+        const delta = Number(parts[2]);
+        if (!ck || !sz || !content.inventory[ck]) return;
+        const nextQty = sanitizeStockQty((Number(content.inventory[ck][sz]) || 0) + delta);
+        content.inventory[ck][sz] = nextQty;
+        updateInvCellVisual(ck, sz, nextQty);
+        refreshInventoryKpisAndBadges();
+      });
+    });
+
+    wrap.querySelectorAll("[data-inv-color-set]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const [ck, valStr] = btn.dataset.invColorSet.split(":");
+        const nextQty = sanitizeStockQty(valStr);
+        if (!ck || !content.inventory[ck]) return;
+        sizes.forEach((sz) => {
+          content.inventory[ck][sz] = nextQty;
+          updateInvCellVisual(ck, sz, nextQty);
+        });
+        refreshInventoryKpisAndBadges();
+      });
+    });
+
+    refreshInventoryKpisAndBadges();
+  }
+
+  const invSaveBtn = document.getElementById("btn-save-inventory");
+  if (invSaveBtn) {
+    invSaveBtn.addEventListener("click", async () => {
+      syncInventoryInputsToContent();
+      await saveContent(
+        content,
+        "inventory-toast",
+        "Đã lưu số lượng tồn kho mới! Các màu/size bằng 0 đã tự động chuyển sang Hết hàng trên Landing Page."
+      );
+    });
+  }
+
+  const invSetAllBtn = document.getElementById("btn-inv-set-all");
+  if (invSetAllBtn) {
+    invSetAllBtn.addEventListener("click", () => {
+      const bulkEl = document.getElementById("inv-bulk-qty");
+      const qty = sanitizeStockQty(bulkEl ? bulkEl.value : 20);
+      if (bulkEl) bulkEl.value = String(qty);
+      const sizes = getInventorySizes();
+      (content.colors || []).forEach((c) => {
+        if (!content.inventory[c.key]) content.inventory[c.key] = {};
+        sizes.forEach((sz) => {
+          content.inventory[c.key][sz] = qty;
+        });
+      });
+      renderInventoryManager();
+      showToast(`Đã điền ${qty} áo cho tất cả 35 ô — hãy bấm "Lưu & Áp Dụng Tồn Kho" để áp dụng.`, "inventory-toast");
+    });
+  }
+
+  const invResetDefaultsBtn = document.getElementById("btn-inv-reset-defaults");
+  if (invResetDefaultsBtn) {
+    invResetDefaultsBtn.addEventListener("click", () => {
+      const sizes = getInventorySizes();
+      (content.colors || []).forEach((c) => {
+        if (!content.inventory[c.key]) content.inventory[c.key] = {};
+        sizes.forEach((sz) => {
+          content.inventory[c.key][sz] = getDefaultCellStock(c.key, sz);
+        });
+      });
+      renderInventoryManager();
+      showToast('Đã điền mặc định 20 áo/ô — hãy bấm "Lưu & Áp Dụng Tồn Kho" để áp dụng.', "inventory-toast");
+    });
+  }
+
   // Backup JSON Import / Export
   document.getElementById("btn-export-json").addEventListener("click", () => {
     const current = collectEditorContent();
@@ -1837,8 +2184,8 @@
           markTabAuthenticated();
           loginForm.reset();
           errEl.hidden = true;
-          showAdminWorkspace();
           await loadFromPhp();
+          showAdminWorkspace();
         } else {
           errEl.textContent = (json && json.message) || "Sai tài khoản hoặc mật khẩu.";
           errEl.hidden = false;

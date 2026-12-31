@@ -114,6 +114,150 @@
     return String(colorKey || "").trim() + "__" + String(size || "").trim().toUpperCase();
   }
 
+  function isAutoDeductEnabled() {
+    return !(content.stockSettings && content.stockSettings.autoDeduct === false);
+  }
+
+  function getRawCellStock(colorKey, size) {
+    const ck = String(colorKey || "").trim();
+    const sz = String(size || "").trim().toUpperCase();
+    if (!ck || !sz || ck === "combo5") return 0;
+    const inv = (content && content.inventory) || {};
+    const colorMap = inv[ck];
+    let raw;
+    if (colorMap && typeof colorMap === "object") {
+      if (colorMap[sz] !== undefined && colorMap[sz] !== null) {
+        raw = colorMap[sz];
+      } else {
+        const matchKey = Object.keys(colorMap).find((k) => k.toUpperCase() === sz);
+        if (matchKey) raw = colorMap[matchKey];
+      }
+    }
+    if (raw === undefined || raw === null) {
+      const defInv = (window.PHITEN_DEFAULT_CONTENT && window.PHITEN_DEFAULT_CONTENT.inventory) || {};
+      if (defInv[ck] && defInv[ck][sz] !== undefined) raw = defInv[ck][sz];
+      else raw = 20;
+    }
+    const n = Math.floor(Number(raw));
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  }
+
+  function getVariantStock(colorKey, size) {
+    const ck = String(colorKey || "").trim();
+    const sz = String(size || "").trim().toUpperCase();
+    if (!ck || !sz) return 0;
+    if (ck === "combo5") {
+      const keys = getValidColorKeys();
+      if (keys.length === 0) return 0;
+      return keys.reduce((min, k) => Math.min(min, getRawCellStock(k, sz)), Infinity);
+    }
+    return getRawCellStock(ck, sz);
+  }
+
+  function getColorTotalStock(colorKey) {
+    const sizes = getValidSizes();
+    return sizes.reduce((sum, sz) => sum + getVariantStock(colorKey, sz), 0);
+  }
+
+  function getTotalSystemStock() {
+    const keys = getValidColorKeys();
+    const sizes = getValidSizes();
+    let sum = 0;
+    keys.forEach((ck) => {
+      sizes.forEach((sz) => {
+        sum += getRawCellStock(ck, sz);
+      });
+    });
+    return sum;
+  }
+
+  function computeAllocatedByPhysicalCell(excludeRowId) {
+    const used = {};
+    const validKeys = getValidColorKeys();
+    (variantRows || []).forEach((row) => {
+      if (!row || (excludeRowId && row.id === excludeRowId)) return;
+      const ck = String(row.colorKey || "").trim();
+      const sz = String(row.size || "").trim().toUpperCase();
+      const q = Math.max(0, Math.floor(Number(row.qty) || 0));
+      if (!ck || !sz || q <= 0) return;
+      if (ck === "combo5") {
+        validKeys.forEach((k) => {
+          const pk = getVariantPairKey(k, sz);
+          used[pk] = (used[pk] || 0) + q;
+        });
+      } else if (validKeys.includes(ck)) {
+        const pk = getVariantPairKey(ck, sz);
+        used[pk] = (used[pk] || 0) + q;
+      }
+    });
+    return used;
+  }
+
+  function getRemainingStockForRow(colorKey, size, excludeRowId) {
+    const ck = String(colorKey || "").trim();
+    const sz = String(size || "").trim().toUpperCase();
+    if (!ck || !sz) return 0;
+    const used = computeAllocatedByPhysicalCell(excludeRowId);
+    if (ck === "combo5") {
+      const validKeys = getValidColorKeys();
+      if (validKeys.length === 0) return 0;
+      return Math.max(
+        0,
+        validKeys.reduce((min, k) => {
+          const rem = getRawCellStock(k, sz) - (used[getVariantPairKey(k, sz)] || 0);
+          return Math.min(min, rem);
+        }, Infinity)
+      );
+    }
+    return Math.max(0, getRawCellStock(ck, sz) - (used[getVariantPairKey(ck, sz)] || 0));
+  }
+
+  function findFirstAvailableColor(preferredColor) {
+    const validKeys = getValidColorKeys();
+    if (preferredColor && validKeys.includes(preferredColor) && getColorTotalStock(preferredColor) > 0) {
+      return preferredColor;
+    }
+    const found = validKeys.find((ck) => getColorTotalStock(ck) > 0);
+    return found || (validKeys.includes(preferredColor) ? preferredColor : validKeys[0] || "navy");
+  }
+
+  function findBestAvailableSize(colorKey, preferredSize) {
+    const validSizes = getValidSizes();
+    if (preferredSize && validSizes.includes(preferredSize) && getVariantStock(colorKey, preferredSize) > 0) {
+      return preferredSize;
+    }
+    const found = validSizes.find((sz) => getVariantStock(colorKey, sz) > 0);
+    return found || (validSizes.includes(preferredSize) ? preferredSize : validSizes[0] || "L");
+  }
+
+  function applyLocalInventoryDelta(items, sign) {
+    if (!isAutoDeductEnabled() || !Array.isArray(items) || items.length === 0) return;
+    if (!content.inventory || typeof content.inventory !== "object") {
+      content.inventory = cloneObj((window.PHITEN_DEFAULT_CONTENT && window.PHITEN_DEFAULT_CONTENT.inventory) || {});
+    }
+    const validKeys = getValidColorKeys();
+    items.forEach((it) => {
+      if (!it) return;
+      const ck = String(it.colorKey || "").trim();
+      const sz = String(it.size || "").trim().toUpperCase();
+      const q = Math.max(0, Math.floor(Number(it.qty) || 0));
+      if (!ck || !sz || q <= 0) return;
+      const targets = ck === "combo5" ? validKeys : validKeys.includes(ck) ? [ck] : [];
+      targets.forEach((tk) => {
+        const cur = getRawCellStock(tk, sz);
+        if (!content.inventory[tk] || typeof content.inventory[tk] !== "object") {
+          content.inventory[tk] = {};
+        }
+        content.inventory[tk][sz] = Math.max(0, cur + sign * q);
+      });
+    });
+    if (!WP_CFG) {
+      try {
+        localStorage.setItem(CONTENT_STORAGE_KEY, JSON.stringify(content));
+      } catch (e) {}
+    }
+  }
+
   function createVariantRow(colorKey, size, qty) {
     return {
       id: "vr_" + (++variantRowSeq),
@@ -149,8 +293,11 @@
     }
 
     if (!Array.isArray(variantRows) || variantRows.length === 0) {
-      const starterColor = validKeys.includes(activeColorKey) ? activeColorKey : validKeys[0] || "navy";
-      variantRows = [createVariantRow(starterColor, defaultSize, 1)];
+      const starterColor = findFirstAvailableColor(validKeys.includes(activeColorKey) ? activeColorKey : validKeys[0] || "navy");
+      const starterSize = findBestAvailableSize(starterColor, defaultSize);
+      activeColorKey = starterColor;
+      defaultSize = starterSize;
+      variantRows = [createVariantRow(starterColor, starterSize, 1)];
     } else {
       variantRows.forEach((row) => {
         if (!row.id) row.id = "vr_" + (++variantRowSeq);
@@ -167,6 +314,20 @@
         const q = Number(row.qty);
         row.qty = Number.isInteger(q) ? q : 1;
       });
+    }
+
+    if (variantRows.length === 1 && variantRows[0] && variantRows[0].qty === 1 && getTotalSystemStock() > 0) {
+      const r0 = variantRows[0];
+      if (getVariantStock(r0.colorKey, r0.size) <= 0) {
+        if (r0.colorKey !== "combo5" && getColorTotalStock(r0.colorKey) <= 0) {
+          r0.colorKey = findFirstAvailableColor(r0.colorKey);
+        }
+        r0.size = findBestAvailableSize(r0.colorKey, r0.size);
+        if (r0.colorKey !== "combo5") {
+          activeColorKey = r0.colorKey;
+        }
+        defaultSize = r0.size;
+      }
     }
 
     const hiddenSizeEl = document.getElementById("order-size");
@@ -620,6 +781,10 @@
     const footerSite = document.getElementById("footer-site-link");
     if (footerSite && content.footer && content.footer.websiteUrl) footerSite.href = safeExternalUrl(content.footer.websiteUrl, "#");
 
+    if (getColorTotalStock(activeColorKey) <= 0) {
+      activeColorKey = findFirstAvailableColor(activeColorKey);
+    }
+
     applyImageSlots();
     renderHeroSwatches();
     renderSizeTable();
@@ -639,11 +804,13 @@
     if (!row) return;
     row.innerHTML = getValidColors()
       .map((c) => {
+        const isOut = getColorTotalStock(c.key) <= 0;
         const isActive = c.key === activeColorKey;
         return `
-          <button type="button" class="swatch-circle-btn${isActive ? " active" : ""}" data-color="${escapeHtml(c.key)}" aria-pressed="${isActive}">
+          <button type="button" class="swatch-circle-btn${isActive ? " active" : ""}${isOut ? " is-out-of-stock" : ""}" data-color="${escapeHtml(c.key)}" aria-pressed="${isActive}" ${isOut ? "disabled" : ""}>
             <span class="swatch-dot" style="background:${escapeHtml(c.hex)}"></span>
             <span class="swatch-dot-name">${escapeHtml(c.name)}</span>
+            ${isOut ? '<span class="swatch-soldout-tag">Hết hàng</span>' : ""}
           </button>
         `;
       })
@@ -651,6 +818,7 @@
 
     row.querySelectorAll(".swatch-circle-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (btn.disabled) return;
         const chosenColor = btn.dataset.color;
         syncSingleColorSelection(chosenColor, false);
       });
@@ -754,6 +922,7 @@
   function syncSingleColorSelection(colorKey, fromLightbox) {
     const validKeys = getValidColorKeys();
     if (!validKeys.includes(colorKey)) return;
+    if (getColorTotalStock(colorKey) <= 0) return;
 
     activeColorKey = colorKey;
     updateHeroShowcase();
@@ -764,20 +933,25 @@
 
     if (effectiveTotal <= 1) {
       const curSize = (variantRows[0] && variantRows[0].size) || defaultSize;
-      const candidate = variantRows[0] ? Object.assign({}, variantRows[0], { colorKey, qty: 1, size: curSize }) : createVariantRow(colorKey, curSize, 1);
+      const pickedSize = findBestAvailableSize(colorKey, curSize);
+      const candidate = variantRows[0]
+        ? Object.assign({}, variantRows[0], { colorKey, qty: 1, size: pickedSize })
+        : createVariantRow(colorKey, pickedSize, 1);
       variantRows = [candidate];
     } else if (fromLightbox) {
       const allocatedSum = getAllocatedSum();
-      const targetSize = defaultSize || "L";
+      const targetSize = findBestAvailableSize(colorKey, defaultSize || "L");
       const match = variantRows.find((r) => r.colorKey === colorKey && r.size === targetSize);
+      const rem = getRemainingStockForRow(colorKey, targetSize, match ? match.id : null);
       if (allocatedSum < effectiveTotal) {
-        if (match) {
+        if (match && match.qty < rem) {
           match.qty += 1;
-        } else {
+        } else if (!match && rem > 0) {
           variantRows.push(createVariantRow(colorKey, targetSize, 1));
         }
-      } else if (!match && variantRows.length === 1 && variantRows[0].qty === 1) {
+      } else if (!match && variantRows.length === 1 && variantRows[0].qty === 1 && getVariantStock(colorKey, targetSize) >= 1) {
         variantRows[0].colorKey = colorKey;
+        variantRows[0].size = targetSize;
       }
     }
 
@@ -802,6 +976,24 @@
     if (nameEl) nameEl.textContent = color.name;
     if (energyEl) energyEl.textContent = color.energy;
     if (descEl) descEl.textContent = color.desc;
+
+    const stockPill = document.querySelector(".showcase-stock-pill");
+    if (stockPill) {
+      const colorStock = getColorTotalStock(color.key);
+      const sysStock = getTotalSystemStock();
+      const isSoldOut = sysStock <= 0 || colorStock <= 0;
+      stockPill.classList.toggle("is-out-of-stock", isSoldOut);
+      if (isSoldOut) {
+        stockPill.textContent = "Hết hàng";
+      } else {
+        const label =
+          content.hero && content.hero.stockLabel !== undefined
+            ? String(content.hero.stockLabel).trim()
+            : "Có Sẵn • Đặt Hàng Ngay";
+        stockPill.textContent = label || "Có Sẵn • Đặt Hàng Ngay";
+        stockPill.hidden = !label;
+      }
+    }
 
     if (imgEl) {
       const preferredFile = activeSide === "back" ? color.backImg || color.frontImg : color.frontImg || color.backImg;
@@ -1047,6 +1239,56 @@
       };
     }
 
+    if (getTotalSystemStock() <= 0) {
+      return {
+        ok: false,
+        stockError: true,
+        reason: "Sản phẩm hiện đang hết hàng toàn bộ. Vui lòng quay lại sau hoặc liên hệ Hotline.",
+        sum,
+        totalQty,
+        colorKey: leadColorKey,
+        size: summarySize,
+        items: cleanItems,
+        colorQuantities: positiveColorMap
+      };
+    }
+
+    // Check physical stock across all demanded (color, size) pairs (including combo5)
+    const physicalDemand = {};
+    cleanItems.forEach((it) => {
+      const targets = it.colorKey === "combo5" ? validKeys : [it.colorKey];
+      targets.forEach((tk) => {
+        const pk = getVariantPairKey(tk, it.size);
+        if (!physicalDemand[pk]) {
+          physicalDemand[pk] = { colorKey: tk, size: it.size, qty: 0 };
+        }
+        physicalDemand[pk].qty += it.qty;
+      });
+    });
+
+    const overStockEntry = Object.values(physicalDemand).find(
+      (d) => d.qty > getRawCellStock(d.colorKey, d.size)
+    );
+    if (overStockEntry) {
+      const avail = getRawCellStock(overStockEntry.colorKey, overStockEntry.size);
+      const cName = getColorDisplayName(overStockEntry.colorKey);
+      const stockReason =
+        avail <= 0
+          ? `${cName} — Size ${overStockEntry.size} đã hết hàng, vui lòng chọn màu hoặc size khác.`
+          : `${cName} — Size ${overStockEntry.size} chỉ còn ${avail} áo trong kho (bạn đang chọn ${overStockEntry.qty} áo).`;
+      return {
+        ok: false,
+        stockError: true,
+        reason: stockReason,
+        sum,
+        totalQty,
+        colorKey: leadColorKey,
+        size: summarySize,
+        items: cleanItems,
+        colorQuantities: positiveColorMap
+      };
+    }
+
     if (totalQty === 1) {
       if (variantRows.length !== 1 || sum !== 1) {
         return {
@@ -1110,25 +1352,25 @@
     const validSizes = getValidSizes();
     const used = new Set(variantRows.map((r) => getVariantPairKey(r.colorKey, r.size)));
 
-    // 1. Prefer unused color at defaultSize (e.g. Aqua / L after Navy / L)
+    // 1. Prefer unused in-stock color at defaultSize (e.g. Aqua / L after Navy / L)
     for (let i = 0; i < validKeys.length; i++) {
-      if (!used.has(getVariantPairKey(validKeys[i], defaultSize))) {
+      if (!used.has(getVariantPairKey(validKeys[i], defaultSize)) && getRemainingStockForRow(validKeys[i], defaultSize, null) > 0) {
         return { colorKey: validKeys[i], size: defaultSize };
       }
     }
-    // 2. Otherwise prefer next size for the first row's color (same color, different size!)
+    // 2. Otherwise prefer next in-stock size for the first row's color (same color, different size!)
     const baseColor =
       variantRows[0] && validKeys.includes(variantRows[0].colorKey) ? variantRows[0].colorKey : validKeys[0] || "navy";
     for (let j = 0; j < validSizes.length; j++) {
-      if (!used.has(getVariantPairKey(baseColor, validSizes[j]))) {
+      if (!used.has(getVariantPairKey(baseColor, validSizes[j])) && getRemainingStockForRow(baseColor, validSizes[j], null) > 0) {
         return { colorKey: baseColor, size: validSizes[j] };
       }
     }
-    // 3. Fallback scan of all combinations
+    // 3. Fallback scan of all in-stock combinations
     const allColorKeys = [...validKeys, "combo5"];
     for (let i = 0; i < allColorKeys.length; i++) {
       for (let j = 0; j < validSizes.length; j++) {
-        if (!used.has(getVariantPairKey(allColorKeys[i], validSizes[j]))) {
+        if (!used.has(getVariantPairKey(allColorKeys[i], validSizes[j])) && getRemainingStockForRow(allColorKeys[i], validSizes[j], null) > 0) {
           return { colorKey: allColorKeys[i], size: validSizes[j] };
         }
       }
@@ -1143,7 +1385,26 @@
 
     const targetRow = variantRows[rowIdx];
     const nextColor = field === "colorKey" ? value : targetRow.colorKey;
-    const nextSize = field === "size" ? value : targetRow.size;
+    let nextSize = field === "size" ? value : targetRow.size;
+
+    const hasOtherRowWithPair = (ck, sz) =>
+      Boolean(
+        ck &&
+          sz &&
+          variantRows.some((r) => r.id !== rowId && getVariantPairKey(r.colorKey, r.size) === getVariantPairKey(ck, sz))
+      );
+
+    if (field === "colorKey" && nextColor && nextSize) {
+      const pairOutOfStock = getRemainingStockForRow(nextColor, nextSize, rowId) <= 0;
+      if ((hasOtherRowWithPair(nextColor, nextSize) || pairOutOfStock) && getColorTotalStock(nextColor) > 0) {
+        const freeSize = getValidSizes().find(
+          (sz) => !hasOtherRowWithPair(nextColor, sz) && getRemainingStockForRow(nextColor, sz, rowId) > 0
+        );
+        if (freeSize) {
+          nextSize = freeSize;
+        }
+      }
+    }
 
     const duplicateRow =
       nextColor && nextSize
@@ -1151,11 +1412,15 @@
         : null;
 
     if (duplicateRow) {
-      const mergedQty = (Number(duplicateRow.qty) || 0) + (Number(targetRow.qty) || 0);
+      const rawMerge = (Number(duplicateRow.qty) || 0) + (Number(targetRow.qty) || 0);
+      const cellRem = getRemainingStockForRow(nextColor, nextSize, duplicateRow.id);
+      const mergedQty = cellRem > 0 ? Math.min(rawMerge, cellRem) : rawMerge;
       duplicateRow.qty = mergedQty;
       variantRows.splice(rowIdx, 1);
       setDuplicateWarning(
-        `Đã gộp dòng trùng (${getColorDisplayName(nextColor)} — Size ${nextSize}) thành ${mergedQty} áo để tránh tách dòng.`
+        mergedQty < rawMerge
+          ? `Đã gộp dòng trùng (${getColorDisplayName(nextColor)} — Size ${nextSize}) tối đa ${mergedQty} áo theo tồn kho hiện còn.`
+          : `Đã gộp dòng trùng (${getColorDisplayName(nextColor)} — Size ${nextSize}) thành ${mergedQty} áo để tránh tách dòng.`
       );
       if (nextColor !== "combo5" && getValidColorKeys().includes(nextColor)) {
         activeColorKey = nextColor;
@@ -1165,11 +1430,12 @@
       return;
     }
 
-    targetRow[field] = value;
+    targetRow.colorKey = nextColor;
+    targetRow.size = nextSize;
     setDuplicateWarning("");
 
-    if (field === "size" && rowIdx === 0 && value) {
-      defaultSize = value;
+    if (field === "size" && rowIdx === 0 && nextSize) {
+      defaultSize = nextSize;
     }
     if (field === "colorKey" && value !== "combo5" && getValidColorKeys().includes(value)) {
       activeColorKey = value;
@@ -1187,7 +1453,8 @@
     if (!row) return;
 
     if (delta > 0) {
-      if (currentSum < effectiveTotal) {
+      const rem = (row.colorKey && row.size) ? getRemainingStockForRow(row.colorKey, row.size, row.id) : 0;
+      if (currentSum < effectiveTotal && row.qty < rem) {
         row.qty = (Number(row.qty) || 0) + 1;
       }
     } else if (delta < 0) {
@@ -1277,12 +1544,17 @@
       .map((row, idx) => {
         const canRemove = isMultiMode && variantRows.length > 1;
         const minusDisabled = row.qty <= 1;
-        const plusDisabled = isFull;
+        const rowRem = (row.colorKey && row.size) ? getRemainingStockForRow(row.colorKey, row.size, row.id) : 0;
+        const rowOutOrShort = Boolean(row.colorKey && row.size && (rowRem <= 0 || row.qty > rowRem));
+        const plusDisabled = isFull || !row.colorKey || !row.size || row.qty >= rowRem;
 
         const colorOptionsHtml = allColorOptions
           .map((opt) => {
-            const label = opt.isCombo ? `${opt.name} (1 bộ = 5 áo)` : opt.name;
-            return `<option value="${escapeHtml(opt.key)}" ${row.colorKey === opt.key ? "selected" : ""}>${escapeHtml(
+            const optTotal = getColorTotalStock(opt.key);
+            const optOut = optTotal <= 0;
+            const baseLabel = opt.isCombo ? `${opt.name} (1 bộ = 5 áo)` : opt.name;
+            const label = optOut ? `${baseLabel} — Hết hàng` : baseLabel;
+            return `<option value="${escapeHtml(opt.key)}" ${row.colorKey === opt.key ? "selected" : ""} ${optOut ? "disabled" : ""}>${escapeHtml(
               label
             )}</option>`;
           })
@@ -1290,14 +1562,28 @@
 
         const sizeOptionsHtml = validSizes
           .map((sz) => {
-            return `<option value="${escapeHtml(sz)}" ${row.size === sz ? "selected" : ""}>Size ${escapeHtml(
-              sz
+            const szStock = row.colorKey ? getVariantStock(row.colorKey, sz) : 1;
+            const szOut = Boolean(row.colorKey && szStock <= 0);
+            const szLabel = szOut
+              ? `Size ${sz} — Hết hàng`
+              : row.colorKey && szStock <= 10
+              ? `Size ${sz} (Còn ${szStock})`
+              : `Size ${sz}`;
+            return `<option value="${escapeHtml(sz)}" ${row.size === sz ? "selected" : ""} ${szOut ? "disabled" : ""}>${escapeHtml(
+              szLabel
             )}</option>`;
           })
           .join("");
 
+        const rowNoteHtml =
+          row.colorKey && row.size && rowRem <= 0
+            ? `<div class="variant-row-stock-note">${escapeHtml(getColorDisplayName(row.colorKey))} — Size ${escapeHtml(row.size)} hiện đã hết hàng</div>`
+            : row.colorKey && row.size && row.qty > rowRem
+            ? `<div class="variant-row-stock-note">${escapeHtml(getColorDisplayName(row.colorKey))} — Size ${escapeHtml(row.size)} chỉ còn ${rowRem} áo</div>`
+            : "";
+
         return `
-          <div class="variant-row-card${isMultiMode ? " is-multi-row" : " is-single-row"}" data-row-id="${escapeHtml(
+          <div class="variant-row-card${isMultiMode ? " is-multi-row" : " is-single-row"}${rowOutOrShort ? " is-row-out-of-stock" : ""}" data-row-id="${escapeHtml(
             row.id
           )}" data-row-index="${idx}">
             <div class="variant-select-wrap variant-color-col">
@@ -1359,6 +1645,7 @@
             `
                 : `<div class="variant-single-qty-badge" aria-label="Số lượng cố định 1">SL: <strong>1</strong></div>`
             }
+            ${rowNoteHtml}
           </div>
         `;
       })
@@ -1419,7 +1706,7 @@
         }
       } else {
         statusEl.hidden = false;
-        if (!isIntQty || allocatedSum > totalQty || check.items.length !== variantRows.length) {
+        if (!isIntQty || check.stockError || allocatedSum > totalQty || check.items.length !== variantRows.length) {
           statusEl.className = "multi-color-status is-error";
         } else if (check.ok) {
           statusEl.className = "multi-color-status is-ok";
@@ -1717,6 +2004,13 @@
     lightboxColorKey = colorKey || null;
     if (lightboxPickBtn) {
       lightboxPickBtn.hidden = !lightboxColorKey;
+      if (lightboxColorKey) {
+        const isColorOut = getColorTotalStock(lightboxColorKey) <= 0;
+        lightboxPickBtn.disabled = isColorOut;
+        lightboxPickBtn.textContent = isColorOut
+          ? "Màu này đã hết hàng"
+          : "Chọn màu này để Đặt hàng ngay";
+      }
     }
     lightbox.hidden = false;
   }
@@ -2363,6 +2657,11 @@
               body: body.toString()
             });
             const json = await res.json().catch(() => null);
+            if (json && json.success && json.data && json.data.inventory) {
+              content.inventory = json.data.inventory;
+              renderHeroSwatches();
+              updateHeroShowcase(true);
+            }
             if (json && !json.success && json.data && json.data.alreadyConfirmed) {
               if (qrPanelFeedbackEl) {
                 qrPanelFeedbackEl.hidden = false;
@@ -2381,6 +2680,11 @@
               const ct = (phpRes.headers.get("content-type") || "").toLowerCase();
               if (ct.indexOf("json") >= 0) {
                 const phpJson = await phpRes.json();
+                if (phpRes.ok && phpJson && phpJson.success && phpJson.inventory) {
+                  content.inventory = phpJson.inventory;
+                  renderHeroSwatches();
+                  updateHeroShowcase(true);
+                }
                 if (phpRes.status === 409 && phpJson && phpJson.alreadyConfirmed) {
                   if (qrPanelFeedbackEl) {
                     qrPanelFeedbackEl.hidden = false;
@@ -2391,8 +2695,16 @@
                 }
               }
             } catch (e) {}
+          } else {
+            const pendingRow = loadLocalOrders().find((o) => o && o.id === targetOrderId);
+            if (pendingRow && Array.isArray(pendingRow.items)) {
+              applyLocalInventoryDelta(pendingRow.items, 1);
+              renderHeroSwatches();
+              updateHeroShowcase(true);
+            }
           }
           removeLocalOrderIfPending(targetOrderId);
+          syncOrderStateAndUI();
         }
 
         clearPendingQrState();
@@ -2708,6 +3020,11 @@
             body: body.toString()
           });
           const json = await res.json();
+          if (json && json.data && json.data.inventory) {
+            content.inventory = json.data.inventory;
+            renderHeroSwatches();
+            updateHeroShowcase(true);
+          }
           if (json && json.success) {
             if (paymentMethod === "qr_transfer" && qrPaymentPanel) {
               clearAllOrderFieldErrors();
@@ -2738,6 +3055,7 @@
             feedbackEl.hidden = false;
             feedbackEl.className = "form-feedback error";
             feedbackEl.textContent = (json && json.data && json.data.message) || "Không thể gửi đơn, vui lòng thử lại.";
+            syncOrderStateAndUI();
           }
           return;
         }
@@ -2753,12 +3071,18 @@
             const ct = (phpRes.headers.get("content-type") || "").toLowerCase();
             if (ct.indexOf("json") >= 0) {
               const phpJson = await phpRes.json();
+              if (phpJson && phpJson.inventory) {
+                content.inventory = phpJson.inventory;
+                renderHeroSwatches();
+                updateHeroShowcase(true);
+              }
               if (phpRes.ok && phpJson && phpJson.success) {
                 savedToPhp = true;
               } else if (phpRes.status >= 400 && phpRes.status !== 404) {
                 feedbackEl.hidden = false;
                 feedbackEl.className = "form-feedback error";
                 feedbackEl.textContent = (phpJson && phpJson.message) || "Không thể gửi đơn hàng lúc này.";
+                syncOrderStateAndUI();
                 return;
               }
             }
@@ -2768,6 +3092,9 @@
         }
 
         if (!savedToPhp) {
+          applyLocalInventoryDelta(check.items, -1);
+          renderHeroSwatches();
+          updateHeroShowcase(true);
           saveOrderLocally(orderRecord);
         }
 

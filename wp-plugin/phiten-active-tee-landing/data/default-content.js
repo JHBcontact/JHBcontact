@@ -219,12 +219,22 @@ window.PHITEN_DEFAULT_CONTENT = {
     qrDoneMessage:
       "Khách hàng đã đặt đơn thành công! Chờ Đội ngũ Phiten Vietnam liên hệ xác nhận."
   },
-  footer: {
+    footer: {
     desc: "Phiten Active Tee Spring 2027 — 5 Sắc Màu, 5 Cá Tính. Thiết kế chuyên biệt cho vận động viên và phong cách sống năng động.",
     contactHeading: "Thông Tin Liên Hệ",
     websiteUrl: "https://phiten.vn",
     websiteLabel: "phiten.vn",
     copyright: "© 2026–2027 Phiten Vietnam — Active Tee Spring 2027."
+  },
+  inventory: {
+    navy: { XS: 20, S: 20, M: 20, L: 20, XL: 20, "2XL": 20, "3XL": 20 },
+    aqua: { XS: 20, S: 20, M: 20, L: 20, XL: 20, "2XL": 20, "3XL": 20 },
+    green: { XS: 20, S: 20, M: 20, L: 20, XL: 20, "2XL": 20, "3XL": 20 },
+    pink: { XS: 20, S: 20, M: 20, L: 20, XL: 20, "2XL": 20, "3XL": 20 },
+    orange: { XS: 20, S: 20, M: 20, L: 20, XL: 20, "2XL": 20, "3XL": 20 }
+  },
+  stockSettings: {
+    autoDeduct: true
   },
   legal: {
     companyName: "CÔNG TY TNHH JAPAN HEALTH BEAUTY",

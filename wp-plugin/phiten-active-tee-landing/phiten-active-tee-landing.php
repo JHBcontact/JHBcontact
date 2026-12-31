@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Phiten Active Tee Landing Page
  * Description: Landing page Phiten Active Tee Spring 2027 (5 sắc màu - 5 cá tính), kèm trang Admin chỉnh sửa nội dung text và xuất file tổng hợp đơn hàng CSV.
- * Version: 2.5.0
+ * Version: 2.6.0
  * Author: Phiten Vietnam
  */
 
@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PHITEN_AT_VERSION', '2.5.0' );
+define( 'PHITEN_AT_VERSION', '2.6.0' );
 define( 'PHITEN_AT_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PHITEN_AT_URL', plugin_dir_url( __FILE__ ) );
 define( 'PHITEN_AT_OPT_CONTENT', 'phiten_at_content_v2' );
@@ -82,6 +82,170 @@ function phiten_at_get_saved_content() {
 		}
 	);
 	return $decoded;
+}
+
+function phiten_at_get_color_keys( ?array $saved = null ) {
+	$keys = array();
+	if ( is_array( $saved ) && ! empty( $saved['colors'] ) && is_array( $saved['colors'] ) ) {
+		foreach ( $saved['colors'] as $c ) {
+			if ( is_array( $c ) && ! empty( $c['key'] ) ) {
+				$k = trim( (string) $c['key'] );
+				if ( '' !== $k && ! in_array( $k, $keys, true ) ) {
+					$keys[] = $k;
+				}
+			}
+		}
+	}
+	return ! empty( $keys ) ? $keys : array( 'navy', 'aqua', 'green', 'pink', 'orange' );
+}
+
+function phiten_at_get_color_names( ?array $saved = null ) {
+	$map = array(
+		'navy'   => 'Deep Navy',
+		'aqua'   => 'Aqua Splash',
+		'green'  => 'Pistachio Green',
+		'pink'   => 'Pop Pink',
+		'orange' => 'Energy Orange',
+		'combo5' => 'Combo 5 Màu',
+	);
+	if ( is_array( $saved ) && ! empty( $saved['colors'] ) && is_array( $saved['colors'] ) ) {
+		foreach ( $saved['colors'] as $c ) {
+			if ( is_array( $c ) && ! empty( $c['key'] ) && isset( $c['name'] ) ) {
+				$map[ (string) $c['key'] ] = (string) $c['name'];
+			}
+		}
+	}
+	if ( is_array( $saved ) && ! empty( $saved['pricing']['comboLabel'] ) ) {
+		$map['combo5'] = (string) $saved['pricing']['comboLabel'];
+	}
+	return $map;
+}
+
+function phiten_at_get_sizes( ?array $saved = null ) {
+	$sizes = array();
+	if ( is_array( $saved ) && ! empty( $saved['sizeGuide']['rows'] ) && is_array( $saved['sizeGuide']['rows'] ) ) {
+		foreach ( $saved['sizeGuide']['rows'] as $row ) {
+			if ( is_array( $row ) && ! empty( $row['size'] ) ) {
+				$sz = strtoupper( trim( (string) $row['size'] ) );
+				if ( '' !== $sz && ! in_array( $sz, $sizes, true ) ) {
+					$sizes[] = $sz;
+				}
+			}
+		}
+	}
+	return ! empty( $sizes ) ? $sizes : array( 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL' );
+}
+
+function phiten_at_normalize_inventory( ?array $saved = null ) {
+	$colors    = phiten_at_get_color_keys( $saved );
+	$sizes     = phiten_at_get_sizes( $saved );
+	$saved_inv = ( is_array( $saved ) && isset( $saved['inventory'] ) && is_array( $saved['inventory'] ) ) ? $saved['inventory'] : array();
+	$out       = array();
+	foreach ( $colors as $ck ) {
+		$out[ $ck ]  = array();
+		$saved_color = ( isset( $saved_inv[ $ck ] ) && is_array( $saved_inv[ $ck ] ) ) ? $saved_inv[ $ck ] : array();
+		foreach ( $sizes as $sz ) {
+			$raw_val = null;
+			if ( array_key_exists( $sz, $saved_color ) ) {
+				$raw_val = $saved_color[ $sz ];
+			} else {
+				foreach ( $saved_color as $sk => $sv ) {
+					if ( strtoupper( (string) $sk ) === $sz ) {
+						$raw_val = $sv;
+						break;
+					}
+				}
+			}
+			$out[ $ck ][ $sz ] = ( null === $raw_val ) ? 20 : max( 0, min( 99999, (int) $raw_val ) );
+		}
+	}
+	return $out;
+}
+
+function phiten_at_is_auto_deduct( ?array $saved = null ) {
+	if ( is_array( $saved ) && isset( $saved['stockSettings'] ) && is_array( $saved['stockSettings'] ) && array_key_exists( 'autoDeduct', $saved['stockSettings'] ) ) {
+		return (bool) $saved['stockSettings']['autoDeduct'];
+	}
+	return true;
+}
+
+function phiten_at_build_stock_demand( array $items, array $valid_colors ) {
+	$demand = array();
+	foreach ( $items as $it ) {
+		if ( ! is_array( $it ) ) {
+			continue;
+		}
+		$ck = trim( (string) ( $it['colorKey'] ?? '' ) );
+		$sz = strtoupper( trim( (string) ( $it['size'] ?? 'L' ) ) );
+		$q  = max( 0, (int) ( $it['qty'] ?? 0 ) );
+		if ( '' === $ck || '' === $sz || $q <= 0 ) {
+			continue;
+		}
+		$targets = ( 'combo5' === $ck ) ? $valid_colors : ( in_array( $ck, $valid_colors, true ) ? array( $ck ) : array() );
+		foreach ( $targets as $tk ) {
+			if ( ! isset( $demand[ $tk ] ) ) {
+				$demand[ $tk ] = array();
+			}
+			$demand[ $tk ][ $sz ] = ( $demand[ $tk ][ $sz ] ?? 0 ) + $q;
+		}
+	}
+	return $demand;
+}
+
+function phiten_at_check_stock_sufficiency( array $inventory, array $demand, ?array $saved = null ) {
+	$names = phiten_at_get_color_names( $saved );
+	foreach ( $demand as $ck => $size_map ) {
+		foreach ( $size_map as $sz => $needed ) {
+			if ( $needed <= 0 ) {
+				continue;
+			}
+			$avail = (int) ( $inventory[ $ck ][ $sz ] ?? 0 );
+			if ( $needed > $avail ) {
+				$c_name = $names[ $ck ] ?? $ck;
+				if ( $avail <= 0 ) {
+					return sprintf( '%s — Size %s đã hết hàng, không thể đặt.', $c_name, $sz );
+				}
+				return sprintf( '%s — Size %s chỉ còn %d áo trong kho (yêu cầu %d áo).', $c_name, $sz, $avail, $needed );
+			}
+		}
+	}
+	return null;
+}
+
+function phiten_at_apply_inventory_delta( array $items, int $sign ) {
+	$saved = phiten_at_get_saved_content();
+	if ( ! is_array( $saved ) ) {
+		$saved = array();
+	}
+	$inventory    = phiten_at_normalize_inventory( $saved );
+	$valid_colors = phiten_at_get_color_keys( $saved );
+	$demand       = phiten_at_build_stock_demand( $items, $valid_colors );
+	if ( $sign < 0 ) {
+		$err = phiten_at_check_stock_sufficiency( $inventory, $demand, $saved );
+		if ( null !== $err ) {
+			return array(
+				'ok'        => false,
+				'message'   => $err,
+				'inventory' => $inventory,
+			);
+		}
+	}
+	foreach ( $demand as $ck => $size_map ) {
+		if ( ! isset( $inventory[ $ck ] ) ) {
+			$inventory[ $ck ] = array();
+		}
+		foreach ( $size_map as $sz => $q ) {
+			$cur                   = (int) ( $inventory[ $ck ][ $sz ] ?? 0 );
+			$inventory[ $ck ][ $sz ] = max( 0, $cur + ( $sign * $q ) );
+		}
+	}
+	$saved['inventory'] = $inventory;
+	update_option( PHITEN_AT_OPT_CONTENT, wp_json_encode( $saved, JSON_UNESCAPED_UNICODE ) );
+	phiten_at_purge_site_caches();
+	return array(
+		'ok'        => true,
+		'inventory' => $inventory,
+	);
 }
 
 /**
@@ -398,6 +562,38 @@ function phiten_at_handle_order() {
 		}
 	}
 
+	$saved_content = phiten_at_get_saved_content();
+	if ( ! is_array( $saved_content ) ) {
+		$saved_content = array();
+	}
+	$inventory     = phiten_at_normalize_inventory( $saved_content );
+	$inv_colors    = phiten_at_get_color_keys( $saved_content );
+	$stock_items   = ! empty( $clean_items ) ? $clean_items : ( ( '' !== $color_key && 'multi' !== $color_key ) ? array( array( 'colorKey' => $color_key, 'size' => $default_sz, 'qty' => $qty ) ) : array() );
+	$demand        = phiten_at_build_stock_demand( $stock_items, $inv_colors );
+	$stock_err     = phiten_at_check_stock_sufficiency( $inventory, $demand, $saved_content );
+	if ( null !== $stock_err ) {
+		wp_send_json_error(
+			array(
+				'outOfStock' => true,
+				'inventory'  => $inventory,
+				'message'    => $stock_err,
+			)
+		);
+	}
+
+	$stock_deducted = false;
+	if ( phiten_at_is_auto_deduct( $saved_content ) && ! empty( $demand ) ) {
+		foreach ( $demand as $ck => $size_map ) {
+			foreach ( $size_map as $sz => $needed ) {
+				$inventory[ $ck ][ $sz ] = max( 0, (int) ( $inventory[ $ck ][ $sz ] ?? 0 ) - $needed );
+			}
+		}
+		$saved_content['inventory'] = $inventory;
+		update_option( PHITEN_AT_OPT_CONTENT, wp_json_encode( $saved_content, JSON_UNESCAPED_UNICODE ) );
+		phiten_at_purge_site_caches();
+		$stock_deducted = true;
+	}
+
 	$summary = sprintf(
 		"Mã đơn: %s\nThanh toán: %s\nTrạng thái: %s\nKhách hàng: %s\nSĐT: %s\nEmail: %s\nĐịa chỉ: %s\nMàu áo: %s\nSize: %s\nSố lượng: %d\nTạm tính: %s\nGhi chú: %s",
 		$order_id,
@@ -445,6 +641,7 @@ function phiten_at_handle_order() {
 		'_phiten_qr_cancel_hash'  => ( 'qr_transfer' === $payment_method && isset( $_POST['cancel_token'] ) && strlen( trim( (string) wp_unslash( $_POST['cancel_token'] ) ) ) >= 16 )
 			? hash( 'sha256', trim( (string) wp_unslash( $_POST['cancel_token'] ) ) )
 			: '',
+		'_phiten_stock_deducted'  => $stock_deducted ? '1' : '0',
 		'_phiten_note'            => $note,
 		'_phiten_status'          => $initial_status,
 	);
@@ -474,7 +671,8 @@ function phiten_at_handle_order() {
 
 	wp_send_json_success(
 		array(
-			'message' => sprintf( 'Đặt hàng thành công (%s)! Phiten Vietnam sẽ liên hệ xác nhận qua SĐT %s.', $order_id, $phone ),
+			'message'   => sprintf( 'Đặt hàng thành công (%s)! Phiten Vietnam sẽ liên hệ xác nhận qua SĐT %s.', $order_id, $phone ),
+			'inventory' => $inventory,
 		)
 	);
 }
@@ -503,6 +701,7 @@ function phiten_at_cancel_pending_qr() {
 			'meta_value'     => $order_id,
 		)
 	);
+	$updated_inv = null;
 	if ( ! empty( $posts ) ) {
 		$p           = $posts[0];
 		$stored_hash = (string) get_post_meta( $p->ID, '_phiten_qr_cancel_hash', true );
@@ -518,9 +717,30 @@ function phiten_at_cancel_pending_qr() {
 				)
 			);
 		}
+		if ( '1' === (string) get_post_meta( $p->ID, '_phiten_stock_deducted', true ) ) {
+			$items_raw_c = get_post_meta( $p->ID, '_phiten_items_json', true );
+			$items_arr_c = $items_raw_c ? json_decode( (string) $items_raw_c, true ) : array();
+			if ( empty( $items_arr_c ) || ! is_array( $items_arr_c ) ) {
+				$ck_c = (string) get_post_meta( $p->ID, '_phiten_color_key', true );
+				$sz_c = (string) get_post_meta( $p->ID, '_phiten_size', true ) ?: 'L';
+				$q_c  = (int) get_post_meta( $p->ID, '_phiten_qty', true );
+				if ( '' !== $ck_c && 'multi' !== $ck_c && $q_c > 0 ) {
+					$items_arr_c = array( array( 'colorKey' => $ck_c, 'size' => $sz_c, 'qty' => $q_c ) );
+				} else {
+					$items_arr_c = array();
+				}
+			}
+			$delta_res   = phiten_at_apply_inventory_delta( $items_arr_c, 1 );
+			$updated_inv = $delta_res['inventory'] ?? null;
+		}
 		wp_delete_post( $p->ID, true );
 	}
-	wp_send_json_success( array( 'cancelled' => true ) );
+	wp_send_json_success(
+		array(
+			'cancelled' => true,
+			'inventory' => $updated_inv,
+		)
+	);
 }
 add_action( 'wp_ajax_phiten_cancel_pending_qr', 'phiten_at_cancel_pending_qr' );
 add_action( 'wp_ajax_nopriv_phiten_cancel_pending_qr', 'phiten_at_cancel_pending_qr' );
@@ -795,14 +1015,86 @@ function phiten_at_admin_post_actions() {
 		exit;
 	}
 
+	if ( 'save_inventory' === $act ) {
+		$saved_content = phiten_at_get_saved_content();
+		if ( ! is_array( $saved_content ) ) {
+			$saved_content = array();
+		}
+		$posted_inv  = isset( $_POST['inv'] ) && is_array( $_POST['inv'] ) ? wp_unslash( $_POST['inv'] ) : array();
+		$auto_deduct = isset( $_POST['auto_deduct'] ) && '1' === (string) wp_unslash( $_POST['auto_deduct'] );
+		$colors      = phiten_at_get_color_keys( $saved_content );
+		$sizes       = phiten_at_get_sizes( $saved_content );
+		$clean_inv   = array();
+		foreach ( $colors as $ck ) {
+			$clean_inv[ $ck ] = array();
+			foreach ( $sizes as $sz ) {
+				$raw_v                   = $posted_inv[ $ck ][ $sz ] ?? 0;
+				$clean_inv[ $ck ][ $sz ] = max( 0, min( 99999, absint( $raw_v ) ) );
+			}
+		}
+		$saved_content['inventory']     = $clean_inv;
+		$saved_content['stockSettings'] = array( 'autoDeduct' => $auto_deduct );
+		update_option( PHITEN_AT_OPT_CONTENT, wp_json_encode( $saved_content, JSON_UNESCAPED_UNICODE ) );
+		phiten_at_purge_site_caches();
+		wp_safe_redirect( admin_url( 'admin.php?page=phiten-active-tee&tab=inventory&inv_saved=1' ) );
+		exit;
+	}
+
 	if ( 'update_status' === $act && isset( $_POST['post_id'], $_POST['status'] ) ) {
-		update_post_meta( absint( $_POST['post_id'] ), '_phiten_status', sanitize_text_field( wp_unslash( $_POST['status'] ) ) );
+		$pid        = absint( $_POST['post_id'] );
+		$new_status = sanitize_text_field( wp_unslash( $_POST['status'] ) );
+		$old_status = (string) get_post_meta( $pid, '_phiten_status', true );
+		$deducted   = '1' === (string) get_post_meta( $pid, '_phiten_stock_deducted', true );
+		$restored   = '1' === (string) get_post_meta( $pid, '_phiten_stock_restored', true );
+
+		$items_raw_u = get_post_meta( $pid, '_phiten_items_json', true );
+		$items_arr_u = $items_raw_u ? json_decode( (string) $items_raw_u, true ) : array();
+		if ( empty( $items_arr_u ) || ! is_array( $items_arr_u ) ) {
+			$ck_u = (string) get_post_meta( $pid, '_phiten_color_key', true );
+			$sz_u = (string) get_post_meta( $pid, '_phiten_size', true ) ?: 'L';
+			$q_u  = (int) get_post_meta( $pid, '_phiten_qty', true );
+			$items_arr_u = ( '' !== $ck_u && 'multi' !== $ck_u && $q_u > 0 ) ? array( array( 'colorKey' => $ck_u, 'size' => $sz_u, 'qty' => $q_u ) ) : array();
+		}
+
+		if ( 'Hủy' !== $old_status && 'Hủy' === $new_status && $deducted && ! empty( $items_arr_u ) ) {
+			phiten_at_apply_inventory_delta( $items_arr_u, 1 );
+			update_post_meta( $pid, '_phiten_stock_deducted', '0' );
+			update_post_meta( $pid, '_phiten_stock_restored', '1' );
+		} elseif ( 'Hủy' === $old_status && 'Hủy' !== $new_status && $restored && ! empty( $items_arr_u ) ) {
+			$saved_c = phiten_at_get_saved_content();
+			if ( phiten_at_is_auto_deduct( is_array( $saved_c ) ? $saved_c : null ) ) {
+				$re_res = phiten_at_apply_inventory_delta( $items_arr_u, -1 );
+				if ( empty( $re_res['ok'] ) ) {
+					wp_safe_redirect( admin_url( 'admin.php?page=phiten-active-tee&tab=orders&inv_error=1' ) );
+					exit;
+				}
+				update_post_meta( $pid, '_phiten_stock_deducted', '1' );
+				update_post_meta( $pid, '_phiten_stock_restored', '0' );
+			}
+		}
+
+		update_post_meta( $pid, '_phiten_status', $new_status );
 		wp_safe_redirect( admin_url( 'admin.php?page=phiten-active-tee&tab=orders' ) );
 		exit;
 	}
 
 	if ( 'delete_order' === $act && isset( $_POST['post_id'] ) ) {
-		wp_delete_post( absint( $_POST['post_id'] ), true );
+		$pid = absint( $_POST['post_id'] );
+		$st  = (string) get_post_meta( $pid, '_phiten_status', true );
+		if ( '1' === (string) get_post_meta( $pid, '_phiten_stock_deducted', true ) && in_array( $st, array( 'Mới', 'Khách chuyển khoản - Chờ kế toán xác nhận' ), true ) ) {
+			$items_raw_d = get_post_meta( $pid, '_phiten_items_json', true );
+			$items_arr_d = $items_raw_d ? json_decode( (string) $items_raw_d, true ) : array();
+			if ( empty( $items_arr_d ) || ! is_array( $items_arr_d ) ) {
+				$ck_d = (string) get_post_meta( $pid, '_phiten_color_key', true );
+				$sz_d = (string) get_post_meta( $pid, '_phiten_size', true ) ?: 'L';
+				$q_d  = (int) get_post_meta( $pid, '_phiten_qty', true );
+				$items_arr_d = ( '' !== $ck_d && 'multi' !== $ck_d && $q_d > 0 ) ? array( array( 'colorKey' => $ck_d, 'size' => $sz_d, 'qty' => $q_d ) ) : array();
+			}
+			if ( ! empty( $items_arr_d ) ) {
+				phiten_at_apply_inventory_delta( $items_arr_d, 1 );
+			}
+		}
+		wp_delete_post( $pid, true );
 		wp_safe_redirect( admin_url( 'admin.php?page=phiten-active-tee&tab=orders' ) );
 		exit;
 	}
@@ -939,6 +1231,7 @@ function phiten_at_render_admin_page() {
 
 		<h2 class="nav-tab-wrapper">
 			<a href="?page=phiten-active-tee&amp;tab=orders" class="nav-tab <?php echo 'orders' === $tab ? 'nav-tab-active' : ''; ?>">Tổng Hợp Đơn Hàng (<?php echo count( $orders ); ?>)</a>
+			<a href="?page=phiten-active-tee&amp;tab=inventory" class="nav-tab <?php echo 'inventory' === $tab ? 'nav-tab-active' : ''; ?>">Quản Lý Tồn Kho Áo</a>
 			<a href="?page=phiten-active-tee&amp;tab=content" class="nav-tab <?php echo 'content' === $tab ? 'nav-tab-active' : ''; ?>">Chỉnh Sửa Nội Dung Text</a>
 			<a href="?page=phiten-active-tee&amp;tab=images" class="nav-tab <?php echo 'images' === $tab ? 'nav-tab-active' : ''; ?>">Quản Lý Hình Ảnh</a>
 		</h2>
@@ -952,6 +1245,8 @@ function phiten_at_render_admin_page() {
 			?>
 			<?php if ( isset( $_GET['notify_saved'] ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p>Đã lưu cấu hình Gmail nhận thông báo đơn hàng!</p></div>
+			<?php elseif ( isset( $_GET['inv_error'] ) ) : ?>
+				<div class="notice notice-error is-dismissible"><p>Không thể khôi phục đơn từ trạng thái Hủy vì tồn kho hiện tại không đủ.</p></div>
 			<?php elseif ( isset( $_GET['head_scripts_saved'] ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p>Đã lưu đoạn mã Script theo dõi vào thẻ <code>&lt;head&gt;</code>!</p></div>
 			<?php elseif ( isset( $_GET['head_scripts_error'] ) ) : ?>
@@ -1216,6 +1511,106 @@ function phiten_at_render_admin_page() {
 				});
 			})();
 			</script>
+		<?php elseif ( 'inventory' === $tab ) : ?>
+			<?php
+			$saved_inv_cfg = is_array( $saved_content ) ? $saved_content : array();
+			$inv_matrix    = phiten_at_normalize_inventory( $saved_inv_cfg );
+			$inv_colors    = phiten_at_get_color_keys( $saved_inv_cfg );
+			$inv_names     = phiten_at_get_color_names( $saved_inv_cfg );
+			$inv_sizes     = phiten_at_get_sizes( $saved_inv_cfg );
+			$auto_deduct   = phiten_at_is_auto_deduct( $saved_inv_cfg );
+			$inv_total     = 0;
+			$inv_out       = 0;
+			foreach ( $inv_matrix as $c_row ) {
+				foreach ( $c_row as $qty_cell ) {
+					$inv_total += (int) $qty_cell;
+					if ( (int) $qty_cell <= 0 ) {
+						$inv_out++;
+					}
+				}
+			}
+			?>
+			<?php if ( isset( $_GET['inv_saved'] ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p>Đã lưu số lượng tồn kho mới! Các ô bằng 0 sẽ tự động hiển thị &ldquo;Hết hàng&rdquo; và không thể chọn trên Landing Page.</p></div>
+			<?php endif; ?>
+			<div style="background:#fff; padding:20px; border:1px solid #ccd0d4; border-radius:8px; margin-top:16px;">
+				<h3 style="margin-top:0;">Quản Lý Tồn Kho Áo Theo Màu &amp; Size</h3>
+				<p>Tổng tồn kho: <strong><?php echo esc_html( number_format( $inv_total, 0, ',', '.' ) ); ?> áo</strong> &bull; Biến thể đang hết hàng (= 0): <strong style="color:#dc2626;"><?php echo esc_html( (string) $inv_out ); ?></strong></p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<?php wp_nonce_field( 'phiten_at_admin_action' ); ?>
+					<input type="hidden" name="action" value="phiten_at_admin_save" />
+					<input type="hidden" name="phiten_action" value="save_inventory" />
+					<p>
+						<label style="font-weight:600;">
+							<input type="checkbox" name="auto_deduct" value="1" <?php checked( $auto_deduct ); ?> />
+							Tự động trừ tồn kho khi khách đặt đơn (và tự hoàn kho khi hủy đơn)
+						</label>
+					</p>
+					<div style="margin:12px 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+						<span>Đặt nhanh tất cả ô:</span>
+						<input type="number" id="wp-inv-bulk-val" min="0" max="99999" value="20" style="width:80px;" />
+						<button type="button" class="button" id="wp-inv-bulk-btn">Áp dụng tất cả</button>
+					</div>
+					<div style="overflow-x:auto;">
+						<table class="widefat fixed striped" style="min-width:760px;">
+							<thead>
+								<tr>
+									<th style="width:170px;">Màu áo</th>
+									<?php foreach ( $inv_sizes as $sz ) : ?>
+										<th style="text-align:center;">Size <?php echo esc_html( $sz ); ?></th>
+									<?php endforeach; ?>
+									<th style="width:120px;text-align:center;">Thao tác nhanh</th>
+								</tr>
+							</thead>
+							<tbody>
+								<?php foreach ( $inv_colors as $ck ) : ?>
+									<tr>
+										<td><strong><?php echo esc_html( $inv_names[ $ck ] ?? $ck ); ?></strong></td>
+										<?php foreach ( $inv_sizes as $sz ) : ?>
+											<?php $qty_v = (int) ( $inv_matrix[ $ck ][ $sz ] ?? 20 ); ?>
+											<td style="text-align:center;">
+												<input
+													type="number"
+													class="wp-inv-input"
+													data-ck="<?php echo esc_attr( $ck ); ?>"
+													name="inv[<?php echo esc_attr( $ck ); ?>][<?php echo esc_attr( $sz ); ?>]"
+													min="0"
+													max="99999"
+													value="<?php echo esc_attr( (string) $qty_v ); ?>"
+													style="width:72px;text-align:center;<?php echo $qty_v <= 0 ? 'border-color:#dc2626;background:#fef2f2;font-weight:700;' : ''; ?>"
+												/>
+											</td>
+										<?php endforeach; ?>
+										<td style="text-align:center;">
+											<button type="button" class="button button-small wp-inv-zero-color" data-ck="<?php echo esc_attr( $ck ); ?>">Hết cả màu</button>
+										</td>
+									</tr>
+								<?php endforeach; ?>
+							</tbody>
+						</table>
+					</div>
+					<p class="submit">
+						<button type="submit" class="button button-primary button-large">Lưu &amp; Áp Dụng Tồn Kho</button>
+					</p>
+				</form>
+				<script>
+				(function(){
+					var bulkBtn = document.getElementById('wp-inv-bulk-btn');
+					if(bulkBtn){
+						bulkBtn.addEventListener('click', function(){
+							var v = Math.max(0, Math.floor(Number(document.getElementById('wp-inv-bulk-val').value) || 0));
+							document.querySelectorAll('.wp-inv-input').forEach(function(inp){ inp.value = String(v); });
+						});
+					}
+					document.querySelectorAll('.wp-inv-zero-color').forEach(function(btn){
+						btn.addEventListener('click', function(){
+							var ck = btn.dataset.ck;
+							document.querySelectorAll('.wp-inv-input[data-ck="'+ck+'"]').forEach(function(inp){ inp.value = '0'; });
+						});
+					});
+				})();
+				</script>
+			</div>
 		<?php else : ?>
 			<?php if ( isset( $_GET['saved'] ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p>Đã lưu nội dung mới cho Landing Page!</p></div>

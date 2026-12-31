@@ -177,6 +177,7 @@ $authFile      = $dataDir . DIRECTORY_SEPARATOR . 'admin-auth.json';
 $notifyFile    = $dataDir . DIRECTORY_SEPARATOR . 'notifications.json';
 $seoFile       = $dataDir . DIRECTORY_SEPARATOR . 'seo.json';
 $rateLimitFile = $dataDir . DIRECTORY_SEPARATOR . 'rate-limit.json';
+$stockLockFile = $dataDir . DIRECTORY_SEPARATOR . '.stock.lock';
 $assetsDir     = __DIR__ . DIRECTORY_SEPARATOR . 'assets';
 $uploadDir     = $assetsDir . DIRECTORY_SEPARATOR . 'uploads';
 
@@ -199,6 +200,182 @@ function readJsonFile(string $path, $fallback) {
 function writeJsonFile(string $path, $data): bool {
     $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
     return @file_put_contents($path, $json, LOCK_EX) !== false;
+}
+
+function withStateLock(string $lockFile, callable $fn) {
+    $fp = @fopen($lockFile, 'c+');
+    if (!$fp) {
+        return $fn();
+    }
+    @flock($fp, LOCK_EX);
+    try {
+        return $fn();
+    } finally {
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
+}
+
+function getInventoryColorKeysFromContent(?array $contentData): array {
+    $keys = [];
+    if (is_array($contentData) && !empty($contentData['colors']) && is_array($contentData['colors'])) {
+        foreach ($contentData['colors'] as $c) {
+            if (is_array($c) && !empty($c['key'])) {
+                $k = trim((string)$c['key']);
+                if ($k !== '' && !in_array($k, $keys, true)) {
+                    $keys[] = $k;
+                }
+            }
+        }
+    }
+    return !empty($keys) ? $keys : ['navy', 'aqua', 'green', 'pink', 'orange'];
+}
+
+function getInventoryColorNamesFromContent(?array $contentData): array {
+    $map = [
+        'navy'   => 'Deep Navy',
+        'aqua'   => 'Aqua Splash',
+        'green'  => 'Pistachio Green',
+        'pink'   => 'Pop Pink',
+        'orange' => 'Energy Orange',
+        'combo5' => 'Combo 5 Màu',
+    ];
+    if (is_array($contentData) && !empty($contentData['colors']) && is_array($contentData['colors'])) {
+        foreach ($contentData['colors'] as $c) {
+            if (is_array($c) && !empty($c['key']) && isset($c['name'])) {
+                $map[(string)$c['key']] = (string)$c['name'];
+            }
+        }
+    }
+    if (is_array($contentData) && !empty($contentData['pricing']['comboLabel'])) {
+        $map['combo5'] = (string)$contentData['pricing']['comboLabel'];
+    }
+    return $map;
+}
+
+function getInventorySizesFromContent(?array $contentData): array {
+    $sizes = [];
+    if (is_array($contentData) && !empty($contentData['sizeGuide']['rows']) && is_array($contentData['sizeGuide']['rows'])) {
+        foreach ($contentData['sizeGuide']['rows'] as $row) {
+            if (is_array($row) && !empty($row['size'])) {
+                $sz = strtoupper(trim((string)$row['size']));
+                if ($sz !== '' && !in_array($sz, $sizes, true)) {
+                    $sizes[] = $sz;
+                }
+            }
+        }
+    }
+    return !empty($sizes) ? $sizes : ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
+}
+
+function normalizeInventoryMatrix(?array $contentData): array {
+    $colors = getInventoryColorKeysFromContent($contentData);
+    $sizes  = getInventorySizesFromContent($contentData);
+    $savedInv = (is_array($contentData) && isset($contentData['inventory']) && is_array($contentData['inventory']))
+        ? $contentData['inventory']
+        : [];
+    $out = [];
+    foreach ($colors as $ck) {
+        $out[$ck] = [];
+        $savedColor = isset($savedInv[$ck]) && is_array($savedInv[$ck]) ? $savedInv[$ck] : [];
+        foreach ($sizes as $sz) {
+            $rawVal = null;
+            if (array_key_exists($sz, $savedColor)) {
+                $rawVal = $savedColor[$sz];
+            } else {
+                foreach ($savedColor as $sk => $sv) {
+                    if (strtoupper((string)$sk) === $sz) {
+                        $rawVal = $sv;
+                        break;
+                    }
+                }
+            }
+            $out[$ck][$sz] = $rawVal === null ? 20 : max(0, min(99999, (int)$rawVal));
+        }
+    }
+    return $out;
+}
+
+function isAutoDeductStockEnabled(?array $contentData): bool {
+    if (is_array($contentData) && isset($contentData['stockSettings']) && is_array($contentData['stockSettings'])) {
+        if (array_key_exists('autoDeduct', $contentData['stockSettings'])) {
+            return (bool)$contentData['stockSettings']['autoDeduct'];
+        }
+    }
+    return true;
+}
+
+function buildOrderItemsForStock(array $order): array {
+    if (!empty($order['items']) && is_array($order['items'])) {
+        return $order['items'];
+    }
+    $ck = trim((string)($order['colorKey'] ?? ''));
+    $sz = strtoupper(trim((string)($order['size'] ?? 'L'))) ?: 'L';
+    $q  = max(1, (int)($order['qty'] ?? 1));
+    if ($ck === '' || $ck === 'multi') {
+        return [];
+    }
+    return [['colorKey' => $ck, 'size' => $sz, 'qty' => $q]];
+}
+
+function buildPhysicalStockDemand(array $items, array $validColors): array {
+    $demand = [];
+    foreach ($items as $it) {
+        if (!is_array($it)) continue;
+        $ck = trim((string)($it['colorKey'] ?? ''));
+        $sz = strtoupper(trim((string)($it['size'] ?? 'L')));
+        $q  = max(0, (int)($it['qty'] ?? 0));
+        if ($ck === '' || $sz === '' || $q <= 0) continue;
+        $targets = ($ck === 'combo5') ? $validColors : (in_array($ck, $validColors, true) ? [$ck] : []);
+        foreach ($targets as $tk) {
+            if (!isset($demand[$tk])) $demand[$tk] = [];
+            $demand[$tk][$sz] = ($demand[$tk][$sz] ?? 0) + $q;
+        }
+    }
+    return $demand;
+}
+
+function checkStockSufficiency(array $inventory, array $demand, ?array $contentData): ?string {
+    $names = getInventoryColorNamesFromContent($contentData);
+    foreach ($demand as $ck => $sizeMap) {
+        foreach ($sizeMap as $sz => $needed) {
+            if ($needed <= 0) continue;
+            $avail = (int)($inventory[$ck][$sz] ?? 0);
+            if ($needed > $avail) {
+                $cName = $names[$ck] ?? $ck;
+                if ($avail <= 0) {
+                    return "{$cName} — Size {$sz} đã hết hàng, không thể đặt.";
+                }
+                return "{$cName} — Size {$sz} chỉ còn {$avail} áo trong kho (yêu cầu {$needed} áo).";
+            }
+        }
+    }
+    return null;
+}
+
+function applyInventoryDeltaLocked(string $contentFile, array $order, int $sign): array {
+    $contentData = readJsonFile($contentFile, []);
+    if (!is_array($contentData)) $contentData = [];
+    $inventory   = normalizeInventoryMatrix($contentData);
+    $validColors = getInventoryColorKeysFromContent($contentData);
+    $items       = buildOrderItemsForStock($order);
+    $demand      = buildPhysicalStockDemand($items, $validColors);
+    if ($sign < 0) {
+        $err = checkStockSufficiency($inventory, $demand, $contentData);
+        if ($err !== null) {
+            return ['ok' => false, 'message' => $err, 'inventory' => $inventory];
+        }
+    }
+    foreach ($demand as $ck => $sizeMap) {
+        if (!isset($inventory[$ck])) $inventory[$ck] = [];
+        foreach ($sizeMap as $sz => $q) {
+            $cur = (int)($inventory[$ck][$sz] ?? 0);
+            $inventory[$ck][$sz] = max(0, $cur + ($sign * $q));
+        }
+    }
+    $contentData['inventory'] = $inventory;
+    writeJsonFile($contentFile, $contentData);
+    return ['ok' => true, 'inventory' => $inventory];
 }
 
 function sanitizeText(string $val, int $maxLen = 255): string {
@@ -589,7 +766,13 @@ if ($action === 'save_content' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         echo json_encode(['success' => false, 'message' => 'Dữ liệu nội dung không hợp lệ.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
-    writeJsonFile($contentFile, sanitizeContentPayload($body));
+    $sanitized = sanitizeContentPayload($body);
+    if (isset($sanitized['inventory']) && is_array($sanitized['inventory'])) {
+        $sanitized['inventory'] = normalizeInventoryMatrix($sanitized);
+    }
+    withStateLock($stockLockFile, function () use ($contentFile, $sanitized) {
+        writeJsonFile($contentFile, $sanitized);
+    });
     echo json_encode(['success' => true]);
     exit;
 }
@@ -732,10 +915,50 @@ if ($action === 'submit_order' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($qrCancelHash !== '') {
         $order['qrCancelHash'] = $qrCancelHash;
     }
+
+    $stockLockResult = withStateLock($stockLockFile, function () use ($contentFile, $ordersFile, &$order) {
+        $contentData = readJsonFile($contentFile, []);
+        if (!is_array($contentData)) $contentData = [];
+        $inventory   = normalizeInventoryMatrix($contentData);
+        $validColors = getInventoryColorKeysFromContent($contentData);
+        $itemsForStock = buildOrderItemsForStock($order);
+        $demand = buildPhysicalStockDemand($itemsForStock, $validColors);
+        $stockErr = checkStockSufficiency($inventory, $demand, $contentData);
+        if ($stockErr !== null) {
+            return ['ok' => false, 'message' => $stockErr, 'inventory' => $inventory];
+        }
+
+        if (isAutoDeductStockEnabled($contentData) && !empty($demand)) {
+            foreach ($demand as $ck => $sizeMap) {
+                foreach ($sizeMap as $sz => $needed) {
+                    $inventory[$ck][$sz] = max(0, (int)($inventory[$ck][$sz] ?? 0) - $needed);
+                }
+            }
+            $contentData['inventory'] = $inventory;
+            writeJsonFile($contentFile, $contentData);
+            $order['stockDeducted'] = true;
+        } else {
+            $order['stockDeducted'] = false;
+        }
+
+        $orders = readJsonFile($ordersFile, []);
+        array_unshift($orders, $order);
+        writeJsonFile($ordersFile, $orders);
+        return ['ok' => true, 'inventory' => $inventory];
+    });
+
+    if (empty($stockLockResult['ok'])) {
+        http_response_code(409);
+        echo json_encode([
+            'success'    => false,
+            'outOfStock' => true,
+            'inventory'  => $stockLockResult['inventory'] ?? null,
+            'message'    => $stockLockResult['message'] ?? 'Sản phẩm vừa hết hàng, vui lòng kiểm tra lại.',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     recordRateLimitHit($rateLimitFile, $orderBucket, 600);
-    $orders = readJsonFile($ordersFile, []);
-    array_unshift($orders, $order);
-    writeJsonFile($ordersFile, $orders);
     $notifyResult = ['sent' => false];
     try {
         $notifyResult = sendOrderNotificationEmail($notifyFile, $order, false);
@@ -747,6 +970,7 @@ if ($action === 'submit_order' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     echo json_encode([
         'success' => true,
         'order' => $publicOrder,
+        'inventory' => $stockLockResult['inventory'] ?? null,
         'notification' => ['sent' => !empty($notifyResult['sent'])]
     ], JSON_UNESCAPED_UNICODE);
     exit;
@@ -762,36 +986,46 @@ if ($action === 'cancel_pending_qr_order' && $_SERVER['REQUEST_METHOD'] === 'POS
         exit;
     }
     $sentHash = hash('sha256', $sentToken);
-    $orders = readJsonFile($ordersFile, []);
-    $updated = [];
-    $found = false;
-    foreach ($orders as $item) {
-        if (($item['id'] ?? '') === $id) {
-            $found = true;
-            $storedHash = (string)($item['qrCancelHash'] ?? '');
-            if ($storedHash === '' || !hash_equals($storedHash, $sentHash)) {
-                http_response_code(403);
-                echo json_encode(['success' => false, 'message' => 'Không có quyền hủy đơn tạm này.'], JSON_UNESCAPED_UNICODE);
-                exit;
+    $cancelRes = withStateLock($stockLockFile, function () use ($ordersFile, $contentFile, $id, $sentHash) {
+        $orders = readJsonFile($ordersFile, []);
+        $updated = [];
+        $found = false;
+        $canceledOrder = null;
+        foreach ($orders as $item) {
+            if (($item['id'] ?? '') === $id) {
+                $found = true;
+                $storedHash = (string)($item['qrCancelHash'] ?? '');
+                if ($storedHash === '' || !hash_equals($storedHash, $sentHash)) {
+                    return ['code' => 403, 'payload' => ['success' => false, 'message' => 'Không có quyền hủy đơn tạm này.']];
+                }
+                $currStatus = (string)($item['status'] ?? '');
+                if ($currStatus !== 'Khách chuyển khoản - Chờ kế toán xác nhận') {
+                    return [
+                        'code' => 409,
+                        'payload' => [
+                            'success' => false,
+                            'alreadyConfirmed' => true,
+                            'message' => 'Đơn hàng này đã được xử lý hoặc kế toán đã xác nhận, không thể quay lại đổi phương thức.'
+                        ]
+                    ];
+                }
+                $canceledOrder = $item;
+                continue;
             }
-            $currStatus = (string)($item['status'] ?? '');
-            if ($currStatus !== 'Khách chuyển khoản - Chờ kế toán xác nhận') {
-                http_response_code(409);
-                echo json_encode([
-                    'success' => false,
-                    'alreadyConfirmed' => true,
-                    'message' => 'Đơn hàng này đã được xử lý hoặc kế toán đã xác nhận, không thể quay lại đổi phương thức.'
-                ], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            continue;
+            $updated[] = $item;
         }
-        $updated[] = $item;
-    }
-    if ($found) {
-        writeJsonFile($ordersFile, $updated);
-    }
-    echo json_encode(['success' => true]);
+        $inv = null;
+        if ($found) {
+            if ($canceledOrder && !empty($canceledOrder['stockDeducted'])) {
+                $deltaRes = applyInventoryDeltaLocked($contentFile, $canceledOrder, 1);
+                $inv = $deltaRes['inventory'] ?? null;
+            }
+            writeJsonFile($ordersFile, $updated);
+        }
+        return ['code' => 200, 'payload' => ['success' => true, 'inventory' => $inv]];
+    });
+    http_response_code((int)($cancelRes['code'] ?? 200));
+    echo json_encode($cancelRes['payload'] ?? ['success' => true], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -817,15 +1051,48 @@ if ($action === 'update_order_status' && $_SERVER['REQUEST_METHOD'] === 'POST') 
     if (!in_array($status, $allowedStatuses, true)) {
         $status = 'Mới';
     }
-    $orders = readJsonFile($ordersFile, []);
-    foreach ($orders as &$item) {
-        if (($item['id'] ?? '') === $id) {
-            $item['status'] = $status;
+    $statusRes = withStateLock($stockLockFile, function () use ($ordersFile, $contentFile, $id, $status) {
+        $orders = readJsonFile($ordersFile, []);
+        $updatedInv = null;
+        foreach ($orders as &$item) {
+            if (($item['id'] ?? '') === $id) {
+                $oldStatus = (string)($item['status'] ?? 'Mới');
+                if ($oldStatus !== 'Hủy' && $status === 'Hủy' && !empty($item['stockDeducted'])) {
+                    $resDelta = applyInventoryDeltaLocked($contentFile, $item, 1);
+                    $updatedInv = $resDelta['inventory'] ?? null;
+                    $item['stockDeducted'] = false;
+                    $item['stockRestored'] = true;
+                } elseif ($oldStatus === 'Hủy' && $status !== 'Hủy' && !empty($item['stockRestored'])) {
+                    $contentData = readJsonFile($contentFile, []);
+                    if (isAutoDeductStockEnabled(is_array($contentData) ? $contentData : [])) {
+                        $resDelta = applyInventoryDeltaLocked($contentFile, $item, -1);
+                        if (empty($resDelta['ok'])) {
+                            return [
+                                'code' => 409,
+                                'payload' => [
+                                    'success' => false,
+                                    'message' => 'Không thể khôi phục đơn từ trạng thái Hủy vì tồn kho hiện tại không đủ: ' . ($resDelta['message'] ?? '')
+                                ]
+                            ];
+                        }
+                        $updatedInv = $resDelta['inventory'] ?? null;
+                        $item['stockDeducted'] = true;
+                        unset($item['stockRestored']);
+                    }
+                }
+                $item['status'] = $status;
+            }
         }
-    }
-    unset($item);
-    writeJsonFile($ordersFile, $orders);
-    echo json_encode(['success' => true]);
+        unset($item);
+        writeJsonFile($ordersFile, $orders);
+        if ($updatedInv === null) {
+            $contentData = readJsonFile($contentFile, []);
+            $updatedInv = normalizeInventoryMatrix(is_array($contentData) ? $contentData : []);
+        }
+        return ['code' => 200, 'payload' => ['success' => true, 'inventory' => $updatedInv]];
+    });
+    http_response_code((int)($statusRes['code'] ?? 200));
+    echo json_encode($statusRes['payload'] ?? ['success' => true], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -833,10 +1100,25 @@ if ($action === 'delete_order' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     requireAdminAuth(true);
     $body = json_decode(file_get_contents('php://input') ?: '{}', true);
     $id = sanitizeText((string)($body['id'] ?? ''), 40);
-    $orders = readJsonFile($ordersFile, []);
-    $orders = array_values(array_filter($orders, fn($o) => ($o['id'] ?? '') !== $id));
-    writeJsonFile($ordersFile, $orders);
-    echo json_encode(['success' => true]);
+    $delRes = withStateLock($stockLockFile, function () use ($ordersFile, $contentFile, $id) {
+        $orders = readJsonFile($ordersFile, []);
+        $remaining = [];
+        $updatedInv = null;
+        foreach ($orders as $o) {
+            if (($o['id'] ?? '') === $id) {
+                $st = (string)($o['status'] ?? '');
+                if (!empty($o['stockDeducted']) && in_array($st, ['Mới', 'Khách chuyển khoản - Chờ kế toán xác nhận'], true)) {
+                    $resDelta = applyInventoryDeltaLocked($contentFile, $o, 1);
+                    $updatedInv = $resDelta['inventory'] ?? null;
+                }
+                continue;
+            }
+            $remaining[] = $o;
+        }
+        writeJsonFile($ordersFile, $remaining);
+        return ['success' => true, 'inventory' => $updatedInv];
+    });
+    echo json_encode($delRes, JSON_UNESCAPED_UNICODE);
     exit;
 }
 

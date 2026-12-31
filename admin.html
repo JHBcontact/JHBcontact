@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="admin.css?v=20261231b" />
+  <link rel="stylesheet" href="admin.css?v=20261231e" />
 </head>
 <body>
   <!-- Admin Authentication Gate (always shown until logged in) -->
@@ -69,6 +69,9 @@
       </button>
       <button type="button" class="tab-btn" data-tab="tab-orders" role="tab" aria-selected="false">
         3. Tổng Hợp Đơn Hàng &amp; Xuất File <span class="tab-count" id="orders-tab-count">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="tab-inventory" role="tab" aria-selected="false">
+        5. Quản Lý Tồn Kho Áo <span class="tab-count" id="inventory-out-count">0</span>
       </button>
       <button type="button" class="tab-btn" data-tab="tab-settings" role="tab" aria-selected="false">
         4. Bảo Mật &amp; Xuất Bản
@@ -670,6 +673,59 @@
       </div>
     </section>
 
+    <!-- TAB 5: INVENTORY / STOCK MANAGEMENT -->
+    <section class="tab-panel" id="tab-inventory" role="tabpanel">
+      <div class="section-head">
+        <div>
+          <h2>Quản Lý Số Lượng Áo (Tồn Kho Theo Màu &amp; Size)</h2>
+          <p>Nhập số lượng tồn kho cho từng màu áo và size. Khi một ô bằng <strong>0</strong>, biến thể đó tự động hiển thị <strong>&ldquo;Hết hàng&rdquo;</strong> và khách sẽ không chọn được trên Landing Page.</p>
+        </div>
+        <div class="actions-row">
+          <button type="button" class="btn btn-primary" id="btn-save-inventory">Lưu &amp; Áp Dụng Tồn Kho</button>
+        </div>
+      </div>
+
+      <div class="toast" id="inventory-toast" hidden></div>
+
+      <div class="kpi-grid inventory-kpi-grid">
+        <div class="kpi-card">
+          <span>Tổng số áo trong kho</span>
+          <strong id="inv-kpi-total">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Biến thể còn hàng</span>
+          <strong id="inv-kpi-instock">0</strong>
+        </div>
+        <div class="kpi-card is-warn-kpi">
+          <span>Sắp hết hàng (1–3 áo)</span>
+          <strong id="inv-kpi-low">0</strong>
+        </div>
+        <div class="kpi-card is-danger-kpi">
+          <span>Đang hết hàng (= 0)</span>
+          <strong id="inv-kpi-out">0</strong>
+        </div>
+      </div>
+
+      <div class="editor-card padded-card inventory-toolbar-card">
+        <div class="inventory-toolbar-row">
+          <label class="notify-toggle" for="inv-auto-deduct">
+            <input type="checkbox" id="inv-auto-deduct" checked />
+            <span>Tự động trừ tồn kho khi khách đặt đơn thành công (và hoàn kho khi hủy đơn)</span>
+          </label>
+          <div class="inventory-bulk-controls">
+            <label class="inv-bulk-label" for="inv-bulk-qty">Đặt nhanh tất cả 35 ô:</label>
+            <input type="number" id="inv-bulk-qty" class="inv-bulk-input" min="0" max="99999" value="20" />
+            <button type="button" class="btn btn-outline btn-xs" id="btn-inv-set-all">Áp dụng tất cả</button>
+            <button type="button" class="btn btn-outline btn-xs" id="btn-inv-reset-defaults">Mặc định (20 áo/ô)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="editor-card inventory-matrix-card">
+        <div id="inventory-matrix-wrap"></div>
+      </div>
+    </section>
+
     <!-- TAB 4: SETTINGS & DEPLOYMENT -->
     <section class="tab-panel" id="tab-settings">
       <div class="settings-grid">
@@ -838,7 +894,7 @@
     </section>
   </main>
 
-  <script src="data/default-content.js?v=20261231b"></script>
-  <script src="admin.js?v=20261231b"></script>
+  <script src="data/default-content.js?v=20261231e"></script>
+  <script src="admin.js?v=20261231e"></script>
 </body>
 </html>
