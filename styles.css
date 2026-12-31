@@ -3271,7 +3271,7 @@ body.admin-bar .order-section {
   }
 
   .banner-15-img {
-    width: 136%;
+    width: max(600px, 100%);
     max-width: none;
     flex-shrink: 0;
     border-radius: 0;
