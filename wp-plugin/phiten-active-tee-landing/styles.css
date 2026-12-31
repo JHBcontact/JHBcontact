@@ -3263,7 +3263,20 @@ body.admin-bar .order-section {
     font-size: clamp(15.2px, 4vw, 16.4px);
   }
 
-  .banner-15-img,
+  .banner-15-stage {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    overflow: hidden;
+  }
+
+  .banner-15-img {
+    width: 136%;
+    max-width: none;
+    flex-shrink: 0;
+    border-radius: 0;
+  }
+
   .banner-2-img {
     border-radius: 0;
   }
