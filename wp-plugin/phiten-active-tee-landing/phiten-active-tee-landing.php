@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Phiten Active Tee Landing Page
  * Description: Landing page Phiten Active Tee Spring 2027 (5 sắc màu - 5 cá tính), kèm trang Admin chỉnh sửa nội dung text và xuất file tổng hợp đơn hàng CSV.
- * Version: 2.4.0
+ * Version: 2.5.0
  * Author: Phiten Vietnam
  */
 
@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PHITEN_AT_VERSION', '2.4.0' );
+define( 'PHITEN_AT_VERSION', '2.5.0' );
 define( 'PHITEN_AT_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PHITEN_AT_URL', plugin_dir_url( __FILE__ ) );
 define( 'PHITEN_AT_OPT_CONTENT', 'phiten_at_content_v2' );
@@ -1145,6 +1145,7 @@ function phiten_at_render_admin_page() {
 				}
 				var slots = [
 					['banner1', 'Banner chính đầu trang'],
+					['banner15', 'Banner phụ dưới nút lướt xuống (Banner 1.5)'],
 					['banner2', 'Banner thứ 2'],
 					['arrowDown', 'Icon mũi tên lướt xuống'],
 					['logoColor', 'Logo xanh đen chính hãng'],

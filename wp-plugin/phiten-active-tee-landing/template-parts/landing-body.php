@@ -6,6 +6,7 @@ $esc_media = function( $u ) {
 $img_logo_color = isset( $slot_src ) ? $slot_src( 'logoColor', 'logo-color.png' ) : ( $assets_url . 'logo-color.png' );
 $img_logo_white = isset( $slot_src ) ? $slot_src( 'logoWhite', 'logo-white.png' ) : ( $assets_url . 'logo-white.png' );
 $img_banner1    = isset( $slot_src ) ? $slot_src( 'banner1', 'banner-1-wide.jpg' ) : ( $assets_url . 'banner-1-wide.jpg' );
+$img_banner15   = isset( $slot_src ) ? $slot_src( 'banner15', 'banner-1-5.jpg' ) : ( $assets_url . 'banner-1-5.jpg' );
 $img_banner2    = isset( $slot_src ) ? $slot_src( 'banner2', 'banner-2.jpg' ) : ( $assets_url . 'banner-2.jpg' );
 $img_arrow_down = isset( $slot_src ) ? $slot_src( 'arrowDown', 'arrow-down.png' ) : ( $assets_url . 'arrow-down.png' );
 $img_icon_blue  = isset( $slot_src ) ? $slot_src( 'iconBlue', 'icon-blue.png' ) : ( $assets_url . 'icon-blue.png' );
@@ -43,11 +44,15 @@ $img_first_order_tee = isset( $first_order_shirt ) ? $first_order_shirt : ( $ass
         </div>
 
         <div class="scroll-cue-wrap">
-          <a href="#banner-2" class="scroll-cue-btn" id="scroll-down-cue" draggable="false">
+          <a href="#banner-1-5" class="scroll-cue-btn" id="scroll-down-cue" draggable="false">
             <span class="scroll-cue-text" data-text="banner.scrollCue">Lướt xuống để nhận thêm thông tin</span>
             <img src="<?php echo $esc_media( $img_arrow_down ); ?>" alt="" class="scroll-arrow-img" data-img-slot="arrowDown" draggable="false" aria-hidden="true"<?php echo '' === $img_arrow_down ? ' hidden' : ''; ?> />
           </a>
         </div>
+      </div>
+
+      <div class="banner-stage banner-15-stage" id="banner-1-5"<?php echo '' === $img_banner15 ? ' hidden' : ''; ?>>
+        <img src="<?php echo $esc_media( $img_banner15 ); ?>" alt="Pickleball Connect - Phiten Active Tee Spring Collection 2027 - Five Colors. Five Energies" class="banner-img banner-15-img no-lazy skip-lazy" id="banner-1-5-img" data-img-slot="banner15" data-no-lazy="1" draggable="false" loading="eager"<?php echo '' === $img_banner15 ? ' hidden' : ''; ?> />
       </div>
 
       <div class="banner-stage banner-2-stage" id="banner-2"<?php echo '' === $img_banner2 ? ' hidden' : ''; ?>>

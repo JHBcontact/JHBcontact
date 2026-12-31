@@ -63,6 +63,7 @@
 
   const SYSTEM_IMAGE_SLOTS = [
     { key: "banner1", label: "Banner chính đầu trang", sub: "Ảnh nền trên cùng màn hình đầu tiên", dark: false },
+    { key: "banner15", label: "Banner phụ dưới nút lướt xuống (Banner 1.5)", sub: "Hiển thị ngay dưới dòng Lướt xuống để nhận thêm thông tin", dark: false },
     { key: "banner2", label: "Banner thứ 2", sub: "Ảnh 5 màu áo & mặt sau Coming Soon", dark: false },
     { key: "arrowDown", label: "Icon mũi tên lướt xuống", sub: "Hiển thị dưới dòng gợi ý cuộn", dark: false },
     { key: "logoColor", label: "Logo chính hãng (Xanh đen)", sub: "Menu nổi, Pill đầu trang & Tem tiêu chuẩn", dark: false },
@@ -74,6 +75,7 @@
 
   const EMPTY_ALLOWED_KEYS = new Set([
     "banner1",
+    "banner15",
     "banner2",
     "arrowDown",
     "logoColor",

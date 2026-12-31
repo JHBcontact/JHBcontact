@@ -12,6 +12,7 @@
   const ASSETS_BASE = WP_CFG && WP_CFG.assetsUrl ? WP_CFG.assetsUrl : "assets/";
   const EMPTY_ALLOWED_KEYS = new Set([
     "banner1",
+    "banner15",
     "banner2",
     "arrowDown",
     "logoColor",
@@ -282,31 +283,27 @@
     });
   }
 
+  const BANNER_STAGE_MAP = {
+    banner1: ".banner-1-stage",
+    banner15: "#banner-1-5",
+    banner2: "#banner-2"
+  };
+
   function applyImageSlots() {
     const imgs = (content && content.images) || {};
     document.querySelectorAll("[data-img-slot]").forEach((el) => {
       const slot = el.getAttribute("data-img-slot");
       if (!slot || !Object.prototype.hasOwnProperty.call(imgs, slot)) return;
       const src = resolveAssetSrc(imgs[slot]);
+      const stageSel = BANNER_STAGE_MAP[slot];
+      const stageEl = stageSel ? document.querySelector(stageSel) : null;
       if (!src) {
         el.hidden = true;
-        if (slot === "banner1") {
-          const b1Stage = document.querySelector(".banner-1-stage");
-          if (b1Stage) b1Stage.hidden = true;
-        } else if (slot === "banner2") {
-          const b2Stage = document.getElementById("banner-2");
-          if (b2Stage) b2Stage.hidden = true;
-        }
+        if (stageEl) stageEl.hidden = true;
         return;
       }
       el.hidden = false;
-      if (slot === "banner1") {
-        const b1Stage = document.querySelector(".banner-1-stage");
-        if (b1Stage) b1Stage.hidden = false;
-      } else if (slot === "banner2") {
-        const b2Stage = document.getElementById("banner-2");
-        if (b2Stage) b2Stage.hidden = false;
-      }
+      if (stageEl) stageEl.hidden = false;
       if (el.getAttribute("src") !== src) {
         el.src = src;
       }
@@ -3010,7 +3007,7 @@
     const pastBanner = scrollTop > 220;
     if (floatingNav) floatingNav.classList.toggle("is-visible", pastBanner);
     if (backToTopBtn) backToTopBtn.classList.toggle("is-visible", pastBanner);
-    if (typeof checkBanner2InView === "function") checkBanner2InView();
+    bannerRevealChecks.forEach((fn) => fn());
     if (typeof checkScrollRevealInView === "function") checkScrollRevealInView();
   }
 
@@ -3020,11 +3017,13 @@
 
   // Delegated Smooth Scroll Handlers (immune to WP DOM wrappers/re-renders)
   document.addEventListener("click", (e) => {
-    const cueBtn = e.target.closest("#scroll-down-cue, a[href='#banner-2']");
+    const cueBtn = e.target.closest("#scroll-down-cue, a[href='#banner-1-5'], a[href='#banner-2']");
     if (cueBtn) {
       e.preventDefault();
+      const b15 = document.getElementById("banner-1-5");
       const b2 = document.getElementById("banner-2");
-      if (b2) smoothScrollToElement(b2);
+      const dest = b15 && !b15.hidden ? b15 : b2;
+      if (dest) smoothScrollToElement(dest);
       return;
     }
 
@@ -3146,8 +3145,8 @@
     }
   }
 
-  // Banner 2 CSS @keyframes fadeInIntro controller (reveals on view / scroll + failsafe)
-  let checkBanner2InView = null;
+  // Below-hero Banner CSS @keyframes fadeInIntro controllers (reveal on view / scroll + failsafe)
+  const bannerRevealChecks = [];
   let checkScrollRevealInView = null;
   let scrollRevealObserver = null;
   const pendingSrMap = new Map();
@@ -3343,58 +3342,58 @@
       });
     }
   }
-  function initBanner2Reveal() {
-    const b2Stage = document.getElementById("banner-2");
-    const b2Img = b2Stage ? b2Stage.querySelector(".banner-2-img") : null;
-    if (!b2Stage || !b2Img) return;
+  function initBannerStageReveal(stageId, imgSelector) {
+    const stage = document.getElementById(stageId);
+    const img = stage ? stage.querySelector(imgSelector) : null;
+    if (!stage || !img || stage.hidden) return;
 
-    let b2Revealed = false;
-    let b2Observer = null;
+    let revealed = false;
+    let observer = null;
 
-    function triggerB2Reveal() {
-      if (b2Revealed) return;
-      b2Revealed = true;
-      b2Stage.classList.remove("is-b2-pending");
-      b2Stage.classList.add("is-b2-revealed");
-      if (b2Observer) {
-        b2Observer.disconnect();
-        b2Observer = null;
+    function triggerReveal() {
+      if (revealed) return;
+      revealed = true;
+      stage.classList.remove("is-b2-pending");
+      stage.classList.add("is-b2-revealed");
+      if (observer) {
+        observer.disconnect();
+        observer = null;
       }
       setTimeout(() => {
-        b2Stage.classList.add("is-intro-done");
-        b2Img.style.opacity = "1";
-        b2Img.style.visibility = "visible";
+        stage.classList.add("is-intro-done");
+        img.style.opacity = "1";
+        img.style.visibility = "visible";
       }, 1250);
     }
 
-    function isB2NearViewport() {
-      const rect = b2Stage.getBoundingClientRect();
+    function isNearViewport() {
+      const rect = stage.getBoundingClientRect();
       const vh = window.innerHeight || document.documentElement.clientHeight || 800;
       return rect.top <= vh * 0.92;
     }
 
-    checkBanner2InView = function () {
-      if (!b2Revealed && isB2NearViewport()) {
-        triggerB2Reveal();
+    bannerRevealChecks.push(() => {
+      if (!revealed && isNearViewport()) {
+        triggerReveal();
       }
-    };
+    });
 
-    if (isB2NearViewport()) {
+    if (isNearViewport()) {
       // Already visible at initial load (e.g. mobile short screens) -> stagger right behind Banner 1
-      b2Stage.classList.add("is-b2-pending");
-      setTimeout(triggerB2Reveal, 240);
+      stage.classList.add("is-b2-pending");
+      setTimeout(triggerReveal, 240);
     } else {
-      b2Stage.classList.add("is-b2-pending");
+      stage.classList.add("is-b2-pending");
       if ("IntersectionObserver" in window) {
-        b2Observer = new IntersectionObserver(
+        observer = new IntersectionObserver(
           (entries) => {
             if (entries.some((entry) => entry.isIntersecting)) {
-              triggerB2Reveal();
+              triggerReveal();
             }
           },
           { threshold: 0.06 }
         );
-        b2Observer.observe(b2Stage);
+        observer.observe(stage);
       }
     }
   }
@@ -3416,7 +3415,8 @@
     syncBannerRatioFromDom();
     document.documentElement.classList.remove("phiten-hydrating");
     initBannerIntro();
-    initBanner2Reveal();
+    initBannerStageReveal("banner-1-5", ".banner-15-img");
+    initBannerStageReveal("banner-2", ".banner-2-img");
     initScrollReveal();
     updateScrollWidgets();
     const pendingQrTarget = getQrViewScrollTarget();
@@ -3433,7 +3433,7 @@
     if (b1 && !b1.hidden && b1.getAttribute("src")) candidates.push(b1);
     const shirtImg = document.getElementById("hero-shirt-img");
     if (shirtImg && !shirtImg.hidden && shirtImg.getAttribute("src")) candidates.push(shirtImg);
-    document.querySelectorAll(".pill-logo-color, .floating-brand img, .banner-2-img").forEach((im) => {
+    document.querySelectorAll(".pill-logo-color, .floating-brand img, .banner-15-img, .banner-2-img").forEach((im) => {
       if (im && !im.hidden && im.getAttribute("src")) candidates.push(im);
     });
 

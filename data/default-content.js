@@ -34,6 +34,7 @@ window.PHITEN_DEFAULT_CONTENT = {
   },
   images: {
     banner1: "banner-1-wide.jpg",
+    banner15: "banner-1-5.jpg",
     banner2: "banner-2.jpg",
     arrowDown: "arrow-down.png",
     logoColor: "logo-color.png",

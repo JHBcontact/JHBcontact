@@ -39,6 +39,7 @@ html.phiten-hydrating .mobile-sticky-bar {
 }
 
 html.phiten-hydrating #hero-banner-img,
+html.phiten-hydrating #banner-1-5-img,
 html.phiten-hydrating #banner-2-img,
 html.phiten-hydrating .scroll-cue-btn {
   animation: none !important;
@@ -421,22 +422,31 @@ body.admin-bar .first-screen-hero {
   object-fit: fill;
 }
 
+.banner-15-stage,
 .banner-2-stage {
   width: 100%;
   max-width: none;
   padding: 0;
+  background: #ffffff;
 }
 
+.banner-15-stage::before,
 .banner-2-stage::before {
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
-  height: 6%;
+  height: 7%;
   background: linear-gradient(to bottom, #ffffff 0%, rgba(255, 255, 255, 0) 100%);
   pointer-events: none;
   z-index: 2;
 }
 
+.banner-15-stage::before {
+  height: 5.2%;
+  background: linear-gradient(to bottom, #ffffff 0%, rgba(255, 255, 255, 0.88) 38%, rgba(255, 255, 255, 0) 100%);
+}
+
+.banner-15-stage::after,
 .banner-2-stage::after {
   content: "";
   position: absolute;
@@ -447,6 +457,11 @@ body.admin-bar .first-screen-hero {
   z-index: 2;
 }
 
+.banner-15-stage::after {
+  height: 8%;
+}
+
+.banner-15-img,
 .banner-2-img {
   width: 100%;
   max-width: none;
@@ -455,17 +470,20 @@ body.admin-bar .first-screen-hero {
   will-change: opacity, transform;
 }
 
+.banner-15-stage.is-b2-pending .banner-15-img,
 .banner-2-stage.is-b2-pending .banner-2-img {
   opacity: 0;
   transform: translateY(14px);
 }
 
+.banner-15-stage.is-b2-revealed .banner-15-img,
 .banner-2-stage.is-b2-revealed .banner-2-img {
   opacity: 1;
   transform: none;
   animation: fadeInIntro 1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.banner-15-stage.is-intro-done .banner-15-img,
 .banner-2-stage.is-intro-done .banner-2-img {
   animation: none;
   opacity: 1 !important;
@@ -3249,6 +3267,7 @@ body.admin-bar .order-section {
     font-size: clamp(15.2px, 4vw, 16.4px);
   }
 
+  .banner-15-img,
   .banner-2-img {
     border-radius: 0;
   }
